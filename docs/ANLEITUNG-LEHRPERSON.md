@@ -49,7 +49,7 @@ Lektion 11 der Reihe «Künstliche Intelligenz», 45 Minuten, etwa 24 SuS in 6 G
   - Die App zeigt grün, was neu ist, und rot, was gestrichen wurde. Sie warnt, wenn mehr als der Tipp geändert wurde.
   - Beim Tipp «KI schreibt den Prompt»: «KI verbessern lassen» und den Vorschlag übernehmen.
   - Danach «Experiment starten». Die Antworten sind nach etwa 10–30 Sekunden da.
-- **Minute 3–9: Vorbereiten (Paar 2).** Paar 2 liest die Kriterien und überlegt, was 3 Punkte verdient und was 0. Bei der Rechenaufgabe rechnet es die Aufgabe selbst.
+- **Minute 3–9: Vorbereiten (Paar 2).** Paar 2 liest die Kriterien und überlegt, was 3 Punkte verdient und was 0. Bei der Rechenaufgabe rechnet es die Aufgabe selbst. Dort gibt ein falsches Endergebnis 0 Punkte, ein richtiges 1–3 Punkte, je nachdem, wie klar die Antwort ist. Ein Rechenweg ist kein Muss: Auch eine Antwort mit nur dem Ergebnis kann 3 Punkte bekommen.
 - **Minute 9–15: Blind bewerten (Paar 2).**
   - Die Antworten stehen gemischt und nur nummeriert da. Pro Antwort und Kriterium gibt Paar 2 0–3 Punkte. Die App zeigt Hinweise wie die Wortzahl.
   - Paar 1 darf zuschauen, aber nichts verraten. Es kennt die Antworten selbst nicht: Das Bau-Gerät zeigt sie erst nach der Bewertung.

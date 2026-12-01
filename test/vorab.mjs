@@ -164,14 +164,9 @@ function autoPunkte(a, text, v) {
   const w = wortzahl(text);
   for (const k of a.kriterien) {
     if (k.key === "ergebnis") {
-      // Fehlt das richtige Ergebnis, ist es falsch. Kommt es vor, aber ein anderes fett
-      // hervorgehobenes Ergebnis auch (z. B. «**62.50**», dann in der Rechnung 53.75),
-      // entscheidet der Bewerter mit der Lösung.
-      const richtig = ergebnisEnthalten(text, v.loesungMuster);
-      const fett = [...text.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]).filter((t) => /\d/.test(t));
-      const anderesFett = fett.some((t) => !new RegExp(v.loesungMuster).test(t));
-      if (!richtig) p[k.key] = 0;
-      else if (!anderesFett) p[k.key] = 3;
+      // Fehlt das richtige Ergebnis, ist es falsch (0). Kommt es vor, entscheidet der Bewerter
+      // mit der Lösung über 0–3 (z. B. «**62.50**», dann in der Rechnung 53.75; Einheit fehlt).
+      if (!ergebnisEnthalten(text, v.loesungMuster)) p[k.key] = 0;
     }
     if (k.key === "laenge" && a.pruefungen.maxWoerter === 120) p[k.key] = w <= 120 ? 3 : w <= 135 ? 2 : w <= 150 ? 1 : 0;
     if (k.key === "laenge" && a.pruefungen.maxWoerter === 80) p[k.key] = w <= 80 ? 3 : w <= 90 ? 2 : w <= 100 ? 1 : 0;
@@ -204,7 +199,7 @@ ${v.text}${a.format ? `\nVerlangtes Format:\n${a.format}` : ""}
 ${kriterien}
 </kriterien>
 
-<automatische_hinweise>${h}</automatische_hinweise>${v.loesung ? `\n\n<richtige_loesung>${v.loesung}</richtige_loesung>\nZählt das Endergebnis, das die Antwort als Ergebnis angibt. Nennt sie verschiedene Ergebnisse, ist das 0 Punkte.` : ""}
+<automatische_hinweise>${h}</automatische_hinweise>${v.loesung ? `\n\n<richtige_loesung>${v.loesung}</richtige_loesung>\nZählt das Endergebnis, das die Antwort als Ergebnis angibt. Ist es falsch, gibt das 0 Punkte. Nennt sie verschiedene Ergebnisse und eines davon stimmt, höchstens 1 Punkt. Eine kurze Antwort ohne Rechenweg ist nicht schlechter als eine lange.` : ""}
 
 <antwort>
 ${text}

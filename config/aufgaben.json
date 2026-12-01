@@ -4,15 +4,19 @@
     {
       "key": "rechnen",
       "name": "Rechen-Textaufgabe",
-      "ziel": "Das Modell soll diese Textaufgabe richtig lösen. Bewertet wird nur, ob das Endergebnis stimmt.",
+      "ziel": "Das Modell soll diese Textaufgabe richtig lösen. Ein falsches Endergebnis gibt 0 Punkte. Ein richtiges gibt 1 bis 3 Punkte, je nachdem, wie klar und sauber die Antwort ist.",
       "grundprompt": "Schreiben Sie die Aufgabe so ab, wie Sie sie einem Chatbot geben würden. Wenn Sie nur das Ergebnis wollen, dürfen Sie das dazuschreiben.",
-      "bewertenHinweis": "Rechnen Sie die Aufgabe zuerst selbst, solange Paar 1 noch baut. Die richtige Lösung zeigt die App erst nach Ihrer Bewertung.",
+      "bewertenHinweis": "Rechnen Sie die Aufgabe zuerst selbst, solange Paar 1 noch baut. Die richtige Lösung zeigt die App erst nach Ihrer Bewertung. Eine Antwort ohne Rechenweg kann trotzdem 3 Punkte bekommen, eine längere Antwort ist nicht automatisch besser.",
       "kriterien": [
         {
           "key": "ergebnis",
-          "name": "Endergebnis richtig",
-          "werte": [0, 3],
-          "stufen": { "0": "falsch, fehlt oder mehrere verschiedene Ergebnisse", "3": "das Endergebnis stimmt" }
+          "name": "Endergebnis",
+          "stufen": {
+            "0": "falsch oder fehlt",
+            "1": "stimmt, ist aber schwer zu finden oder steht neben anderen Ergebnissen",
+            "2": "stimmt, aber mit Mängeln: z. B. Einheit fehlt, unsauber angegeben oder Fehler im Rechenweg",
+            "3": "stimmt und ist klar als Endergebnis angegeben; ein allfälliger Rechenweg ist fehlerfrei"
+          }
         }
       ],
       "pruefungen": { "ergebnis": true },

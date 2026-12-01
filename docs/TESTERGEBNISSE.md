@@ -21,7 +21,7 @@ Stand 1.12.2026, lokal auf dem Laptop. Rohdaten in `test/ergebnisse-*.json` (nic
   - Die Bewertungsansicht enthält pro Antwort genau die Felder Platz, Stapel, Text, Hinweise, eigene Punkte, abgelehnt und abgeschnitten. Sie enthält weder den Prompt noch die Variante, eine ID, eine Zeit, das Modell oder die Lösung, auch nicht als Teilstring.
   - Solange Antworten kommen, gibt es keine Texte.
   - Das Bau-Gerät bekommt vor der Bewertung keinen Antworttext.
-  - Ungültige Punkte (z. B. 2 bei «Ergebnis richtig», das nur 0 oder 3 kennt) gibt 400. Abschicken geht erst, wenn alles bewertet ist.
+  - Ungültige Punkte (z. B. 4, 2.5, −1 oder Text) geben 400. Abschicken geht erst, wenn alles bewertet ist.
 - **Mehr Durchläufe:** Während die neuen Antworten bewertet werden, ist das Ergebnis zu, sonst wären die alten schon aufgedeckt. Nach 3 Starts ist Schluss. Die Platznummern bleiben eindeutig (bis 18).
 - **Über Kreuz:** Zwei Gruppen mit je einem Gerät bewerten gegenseitig, nie sich selbst. «Selbst (nicht blind)» geht nur, wenn die Lehrperson es einstellt.
 - **Zweiter Durchgang:** Die Rollen tauschen. Das Gesamtergebnis zählt beide Durchgänge.
@@ -63,6 +63,7 @@ In allen Szenarien gilt:
   - Wortzahl und Ergebnis prüft das Skript selbst.
   - Alles andere bewertet ein Aufruf von Claude Sonnet 5.5, ohne Nachdenken und mit strukturierter Ausgabe. Er ist blind: Er sieht nur die Aufgabe, die Kriterien, die automatischen Hinweise und eine Antwort, nicht den Prompt.
   - Bei Rechenaufgaben, die zwei verschiedene Ergebnisse nennen, entscheidet der Bewerter mit der Lösung.
+  - **Achtung, alte Skala:** Im Vorab-Experiment kannte «Endergebnis» bei der Rechenaufgabe nur 0 (falsch) oder 3 (richtig). Seit dem 1.12.2026 gibt es dort 0–3 Punkte: falsch = 0, richtig = 1–3 je nach Klarheit. Die Rechen-Zahlen unten zeigen also den Anteil richtiger Ergebnisse (3 = immer richtig). Mit der neuen Skala fallen richtige, aber unsaubere Antworten etwas tiefer aus. Neu gemessen habe ich das nicht.
   - Ich habe Stichproben selbst nachgelesen, besonders bei allen Rechenaufgaben und überall dort, wo die Ergebnisse überraschten.
 - **«Einschätzung» (10 gegen 10):** «hilft» oder «schadet», wenn der Unterschied mindestens 0.5 Punkte beträgt und grösser ist als 2 Standardfehler. «Egal», wenn er kleiner ist als 0.3 oder als ein Standardfehler. Dazwischen «eher … (unsicher)». Zusätzlich gilt wie in der App: Ein deutlicher Unterschied bei einem einzelnen Kriterium (mindestens 1 Punkt) ergibt «hilft bei …».
 - **«Treffer mit 3»:** Ich habe 2000 Mal je 3 von 10 Antworten pro Variante gezogen und die Regel der App angewendet. Die Spalte zeigt, wie oft dabei dasselbe Urteil herauskam. So oft findet eine Gruppe mit 3 Durchläufen also ungefähr das «richtige» Ergebnis.

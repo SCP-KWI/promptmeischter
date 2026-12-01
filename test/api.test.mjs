@@ -182,9 +182,11 @@ test("Blindheit: Bewerten-Gerät sieht nie Variante, Prompt oder Reihenfolge; Ba
   const vonPlatz = Object.fromEntries(detail.data.durchgaenge[0].antworten.map((x) => [x.platz, x.variante]));
   assert.equal(Object.keys(vonPlatz).length, 6);
 
-  // Ungültige Punkte (Rechnen kennt nur 0 und 3)
-  const bad = await req("POST", `/api/bewerten/${rid}`, { headers: G(g.bew), body: { platz: 1, punkte: { ergebnis: 2 } } });
-  assert.equal(bad.status, 400);
+  // Ungültige Punkte (nur ganze Zahlen 0–3)
+  for (const w of [4, 2.5, -1, "x"]) {
+    const bad = await req("POST", `/api/bewerten/${rid}`, { headers: G(g.bew), body: { platz: 1, punkte: { ergebnis: w } } });
+    assert.equal(bad.status, 400, `Punkte ${w}`);
+  }
   // Abschicken erst, wenn alles bewertet ist
   assert.equal((await req("POST", `/api/bewerten/${rid}/abschicken`, { headers: G(g.bew) })).status, 409);
   await alleBewerten(g.bew, rid);
