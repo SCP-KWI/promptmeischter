@@ -69,6 +69,7 @@ async function liste() {
       const s = offen.get(k);
       return el("div", { class: "karte" },
         el("h2", {}, `Klasse ${k}`),
+        el("p", {}, "Klassencode: ", el("span", { class: "code-anzeige" }, (r.data.klassencodes?.[k] ?? []).join(" oder ") || "–")),
         s ? el("p", {}, `Offene Sitzung seit ${datum(s.erstellt)}, Phase «${phaseName(s.phase)}».`) : el("p", { class: "klein" }, "Keine offene Sitzung."),
         s ? el("button", { type: "button", onclick: () => oeffnen(s.id) }, "Öffnen")
           : el("button", { type: "button", onclick: async () => {
@@ -109,6 +110,10 @@ async function laden() {
 function zeichneSitzung() {
   const s = daten.sitzung;
   $("#s-titel").textContent = `Klasse ${s.klasse}`;
+  $("#s-code").replaceChildren(
+    "Klassencode: ", el("span", { class: "code-anzeige gross-code" }, s.klassencodes.join(" oder ") || "–"),
+    el("span", { class: "klein" }, ` · Adresse: ${location.host}`),
+  );
   $("#phasen").replaceChildren(
     ...PHASEN.filter(([key]) => key !== "runde2" || s.runde2 || s.phase === "runde2")
       .map(([key, titel]) => el("button", { type: "button", "aria-current": String(s.phase === key), onclick: () => phase(key) }, titel)),
@@ -530,6 +535,7 @@ async function beamerLaden() {
           el("p", {}, "Ein einzelner Versuch beweist nichts: Dieselbe Eingabe gibt jedes Mal eine andere Antwort."))
       : el("div", {}, el("h1", {}, "Aufgabe 1: Zufall sehen"),
           el("p", { class: "lead" }, "Schicken Sie zu zweit einen Prompt dreimal ab und vergleichen Sie die Antworten."),
+          el("p", { class: "lead" }, `Adresse: ${location.host} · Klassencode: `, el("span", { class: "code-anzeige gross-code" }, b.klassencodes.join(" oder "))),
           el("p", { class: "klein" }, "Auf der Lehrpersonen-Seite einen Durchgang «Auf den Beamer» legen.")));
   } else if (aktiv === "experiment") {
     inhalt.replaceChildren(el("div", {},

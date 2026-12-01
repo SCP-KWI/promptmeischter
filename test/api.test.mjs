@@ -344,6 +344,11 @@ test("Runde 2: Grundprompt fest, Rollen getauscht, blind, zählt nicht zum Tipp-
   assert.equal((await req("POST", "/api/gruppe/karte", { headers: G(g.bau), body: { ...karte, urteil: "nichtmessbar" } })).status, 200);
   const s = (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data;
   assert.equal(s.karten[0].urteil, "nichtmessbar");
+  // Klassencode für die Lehrperson (Tafel, Beamer)
+  assert.deepEqual(s.sitzung.klassencodes, ["LABOR"]);
+  assert.deepEqual((await req("GET", "/api/lehrer/sitzungen", { headers: L })).data.klassencodes, { "5a": ["LABOR"], "5b": ["TEST"] });
+  assert.deepEqual((await req("GET", `/api/lehrer/beamer/${sid}`, { headers: L })).data.klassencodes, ["LABOR"]);
+  assert.equal((await req("GET", `/api/lehrer/beamer/${sid}`)).status, 401);
   assert.equal(s.karten[0].bei, "bei der E-Mail");
   assert.match(s.karten[0].besser.zeile, /^Mit Kontext und Beispiel/);
   assert.equal(s.gruppen[0].runde2.status, "fertig");

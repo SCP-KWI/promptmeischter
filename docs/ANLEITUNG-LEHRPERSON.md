@@ -15,7 +15,7 @@ Die Lektion hat zwei Runden:
    - **Durchläufe pro Variante:** 3. Mit 5 ist das Ergebnis sicherer, das Bewerten dauert aber fast doppelt so lange (10 statt 6 Antworten). Für Runde 2 können Sie auf 2 zurückstellen, wenn die Zeit knapp ist (siehe «Reicht die Zeit?»).
    - **Runde 2 verwenden:** ein (Standard). Ausgeschaltet verschwindet die Phase «3 Runde 2».
    - **Gruppennamen auf dem Poster:** aus (Standard).
-4. Klassencode und Adresse `promptmeischter.schaffner.xyz` an die Tafel schreiben.
+4. Klassencode und Adresse `promptmeischter.schaffner.xyz` an die Tafel schreiben. Der Klassencode steht auf `/lehrer` gross unter dem Klassennamen und in der Beamer-Ansicht «Zufall», solange noch kein Durchgang auf dem Beamer liegt.
 5. Gruppen planen: 6 Vierergruppen (zwei Paare). Bei 25 SuS gibt es eine Fünfergruppe (3 bauen, 2 bewerten oder umgekehrt). Bleiben zwei SuS übrig, bilden sie eine Zweiergruppe; die verbinden Sie über Kreuz (siehe unten). **Tipp:** Die Gruppen schon vor der Lektion festlegen, das spart in Runde 1 zwei bis drei Minuten.
 6. Die Zuteilung überlegen. Empfehlung nach dem Vorab-Experiment (Grundprompt kurz, wie im Alltag, damit es keine «Decke» gibt):
 

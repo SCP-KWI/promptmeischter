@@ -387,3 +387,4 @@ body.beamer main { max-width: 1400px; }
 .gross-code { font-size: 2rem; }
 .dialog.breit { max-width: 1000px; }
 .beamer-seite .pkarte .b { font-size: 1rem; }
+.klassencode-zeile { margin: 0.2rem 0 1rem; }

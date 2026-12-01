@@ -585,10 +585,15 @@ app.post("/api/lehrer/login", async (request, reply) => {
   return { ok: true };
 });
 
+/** Klassencodes einer Klasse (nur für die Lehrperson, damit sie ihn an die Tafel schreiben kann). */
+const codesVon = (klasse) => [...config.classCodes].filter(([, k]) => k === klasse).map(([code]) => code);
+
 app.get("/api/lehrer/sitzungen", async (request, reply) => {
   if (!requireTeacher(request, reply)) return;
+  const klassen = [...new Set(config.classCodes.values())];
   return {
-    klassen: [...new Set(config.classCodes.values())],
+    klassen,
+    klassencodes: Object.fromEntries(klassen.map((k) => [k, codesVon(k)])),
     sitzungen: store.sessions().map((s) => ({
       id: s.id, klasse: s.klasse, erstellt: s.erstellt, loeschenAb: s.loeschen_ab, phase: s.phase,
       gruppen: store.countGroups(s.id), kosten: s.kosten, modell: modellInfo(s.modell),
@@ -631,7 +636,7 @@ function sitzungAnsicht(s) {
   const started = store.roundsOfSession(s.id).some((r) => r.status !== "bauen");
   return {
     sitzung: {
-      id: s.id, klasse: s.klasse, phase: s.phase, modell: modellInfo(s.modell), durchlaeufe: s.durchlaeufe,
+      id: s.id, klasse: s.klasse, klassencodes: codesVon(s.klasse), phase: s.phase, modell: modellInfo(s.modell), durchlaeufe: s.durchlaeufe,
       runde2: Boolean(s.runde2), namenPoster: Boolean(s.namen_poster), erstellt: s.erstellt, loeschenAb: s.loeschen_ab,
       kosten: s.kosten, aufrufe: s.aufrufe, beamerZufall: s.beamer_zufall, modellGesperrt: started,
     },
@@ -904,6 +909,7 @@ app.get("/api/lehrer/beamer/:id", async (request, reply) => {
   const z = s.beamer_zufall ? store.zufall(s.beamer_zufall) : null;
   return {
     phase: s.phase,
+    klassencodes: codesVon(s.klasse),
     modell: modellInfo(s.modell),
     durchlaeufe: s.durchlaeufe,
     zufall: z ? zufallAnsicht(z) : null,
