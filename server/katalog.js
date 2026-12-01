@@ -25,6 +25,8 @@ export function pruefeKatalog(tipps, aufgaben, zufall) {
   const aufgabenKeys = new Set();
   for (const a of aufgaben) {
     if (!a.key || !a.name || !a.ziel) fehler.push(`Aufgabe ohne key/name/ziel: ${JSON.stringify(a).slice(0, 60)}`);
+    if (!a.bei) fehler.push(`Aufgabe ${a.key}: bei fehlt (z. B. «bei der E-Mail»)`);
+    if (!a.besser?.kontext || !a.besser?.beispiel) fehler.push(`Aufgabe ${a.key}: besser.kontext/besser.beispiel fehlen`);
     if (aufgabenKeys.has(a.key)) fehler.push(`Aufgabe doppelt: ${a.key}`);
     aufgabenKeys.add(a.key);
     if (!Array.isArray(a.kriterien) || a.kriterien.length === 0) fehler.push(`Aufgabe ${a.key}: keine Kriterien`);
@@ -87,7 +89,10 @@ export function aufgabeFuerSuS(aufgabeKey, varKey) {
     name: a.name,
     ziel: a.ziel,
     text: v.text,
+    alltag: v.alltag ?? v.text,
     titel: v.titel,
+    bei: a.bei,
+    besser: a.besser,
     format: a.format ?? null,
     grundpromptHinweis: a.grundprompt ?? "",
     bewertenHinweis: a.bewertenHinweis ?? "",

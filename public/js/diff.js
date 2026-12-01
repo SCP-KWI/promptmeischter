@@ -55,7 +55,7 @@ const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
  * Prüft, ob die Variante mehr als den Tipp ändert.
  * @param {string} grund
  * @param {string} variante
- * @param {"einfuegen"|"ergaenzen"|"umformulieren"|"ki"} art
+ * @param {"einfuegen"|"ergaenzen"|"umformulieren"|"ki"|"besser"} art (besser = Runde 2: frei umschreiben)
  * @returns {{warnungen: string[], weg: number, neu: number, basis: number}}
  */
 export function pruefeAenderung(grund, variante, art) {
@@ -72,10 +72,12 @@ export function pruefeAenderung(grund, variante, art) {
   const beispiele = wegWoerter.slice(0, 4).join(", ") + (weg > 4 ? ", …" : "");
 
   if (g === v || (weg === 0 && neu === 0)) {
-    warnungen.push("Die Variante ist gleich wie der Grundprompt. Fügen Sie den Tipp ein.");
+    warnungen.push(art === "besser"
+      ? "Der verbesserte Prompt ist gleich wie der Grundprompt. Ergänzen Sie Kontext oder ein Beispiel."
+      : "Die Variante ist gleich wie der Grundprompt. Fügen Sie den Tipp ein.");
     return { warnungen, weg, neu, basis };
   }
-  if (art === "ki") return { warnungen, weg, neu, basis };
+  if (art === "ki" || art === "besser") return { warnungen, weg, neu, basis };
 
   if (art === "einfuegen") {
     if (weg > 0) {
@@ -104,4 +106,16 @@ export function pruefeAenderung(grund, variante, art) {
     if (neu > Math.max(25, basis)) warnungen.push(`Die Variante hat viel Neues (${neu} Wörter). Steht wirklich nur Höflichkeit drin?`);
   }
   return { warnungen, weg, neu, basis };
+}
+
+/**
+ * Das längste neue Stück der Variante (für «Und so ging's besser» auf der Karte), höchstens max Zeichen.
+ */
+export function neuesStueck(alt, neu, max = 150) {
+  const stuecke = diff(alt, neu).filter((o) => o.typ === "neu").map((o) => o.text.replace(/\s+/g, " ").trim());
+  const t = stuecke.sort((a, b) => b.length - a.length)[0] ?? "";
+  if (t.length <= max) return t;
+  const kurz = t.slice(0, max - 1);
+  const ende = kurz.lastIndexOf(" ");
+  return `${(ende > max / 2 ? kurz.slice(0, ende) : kurz).replace(/[\s,;:.–-]+$/, "")}…`;
 }

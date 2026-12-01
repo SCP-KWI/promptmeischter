@@ -4,7 +4,7 @@
 import { $, el, api, zeige, speicher, regelmaessig, markdown, fehlerText, zeichenZaehler } from "./gemeinsam.js";
 import { diffAnsicht, hinweisListe, ergebnisAnsicht, skala, aufgabeAnsicht } from "./ergebnis.js";
 import { pruefeAenderung } from "./diff.js";
-import { URTEILE } from "./statistik.js";
+import { URTEILE, urteilMitAufgabe } from "./statistik.js";
 
 const gruppe = speicher.get("gruppe");
 const kopf = () => ({ "x-gruppencode": gruppe?.code ?? "", "x-schluessel": gruppe?.schluessel ?? "" });
@@ -37,7 +37,7 @@ async function laden() {
     zustand.tipp?.key, zustand.aufgabe?.key, zustand.aufgabe?.text,
     zustand.durchgaenge.map((d) => [d.id, d.status, d.ichBaue, d.ichBewerte, d.starts, d.kannMehr]),
     zustand.kreuz.map((k) => [k.gruppe, k.durchgang?.id, k.durchgang?.status]),
-    zustand.kannZweiten, zustand.kannKarte, Boolean(zustand.karte), zustand.gesamt.durchgaenge,
+    zustand.kannRunde2, zustand.kannKarte, Boolean(zustand.karte), zustand.gesamt.durchgaenge, Boolean(zustand.gesamt.runde2),
   ]);
   if (neuForm !== form) {
     form = neuForm;
@@ -94,18 +94,20 @@ function zeichnen() {
   // Über Kreuz bewerten
   for (const k of z.kreuz) inhalt.append(kreuzKarte(k));
 
-  if (z.kannZweiten) {
-    inhalt.append(el("div", { class: "karte" },
-      el("h2", {}, "Zweiter Durchgang"),
-      el("p", {}, z.gruppe.bewertung === "eigen" && z.gruppe.zweitesGeraet
-        ? "Rollen tauschen: Jetzt baut das Gerät «Bewerten» einen neuen Grundprompt mit demselben Tipp, und das Gerät «Bauen» bewertet."
-        : "Noch ein Durchgang mit demselben Tipp und einem neuen Grundprompt."),
+  if (z.kannRunde2) {
+    const tausch = z.gruppe.bewertung === "eigen" && z.gruppe.zweitesGeraet;
+    inhalt.append(el("div", { class: "karte runde2-karte" },
+      el("h2", {}, "Runde 2: Schlagen Sie Ihren Grundprompt"),
+      el("p", {}, "Jetzt geht es nicht mehr um einen einzelnen Tipp, sondern um «so gut wie möglich»: Nehmen Sie Ihren Grundprompt aus Runde 1 und verbessern Sie ihn mit Kontext und einem Beispiel. Sie dürfen frei umschreiben."),
+      el("p", {}, tausch
+        ? "Rollen tauschen: Das Gerät «Bewerten» baut den besseren Prompt, das Gerät «Bauen» bewertet blind."
+        : "Sie bauen wieder auf diesem Gerät; bewertet wird wie in Runde 1."),
       el("button", { type: "button", onclick: async (ev) => {
         ev.target.disabled = true;
-        const r = await api("/api/gruppe/durchgang2", { method: "POST", headers: kopf() });
+        const r = await api("/api/gruppe/runde2", { method: "POST", headers: kopf() });
         if (!r.ok) alert(fehlerText(r.data));
         await laden();
-      } }, "Zweiten Durchgang beginnen")));
+      } }, "Runde 2 beginnen")));
   }
 
   if (z.kannKarte || z.karte) inhalt.append(kartenForm());
@@ -149,14 +151,19 @@ function fortschritt(d) {
 
 function durchgangKarte(d) {
   const z = zustand;
-  const box = el("div", { class: "karte" },
-    el("div", { class: "zeile weit" }, el("h2", {}, `Durchgang ${d.nr}`), el("span", { class: "badge" }, STATUS[d.status])));
+  const besser = d.art === "besser";
+  const titel = besser ? "Runde 2: Schlagen Sie Ihren Grundprompt"
+    : z.durchgaenge.filter((x) => x.art !== "besser").length > 1 ? `Runde 1: Tipp testen (Durchgang ${d.nr})` : "Runde 1: Tipp testen";
+  const box = el("div", { class: `karte${besser ? " runde2-karte" : ""}` },
+    el("div", { class: "zeile weit" }, el("h2", {}, titel), el("span", { class: "badge" }, STATUS[d.status])));
 
   if (d.ichBaue && d.status === "bauen") {
-    box.append(bauEditor(d));
+    box.append(besser ? besserEditor(d) : bauEditor(d));
   } else if (d.status === "bauen") {
     box.append(el("p", {}, d.ichBewerte
-      ? "Das andere Gerät schreibt gerade die Prompts. Bereiten Sie sich vor: Lesen Sie die Kriterien oben genau. Was verdient 3 Punkte, was 0?"
+      ? besser
+        ? "Das andere Gerät verbessert gerade den Grundprompt. Danach bewerten Sie blind: Grundprompt und verbesserter Prompt laufen je mehrmals neu und werden gemischt. Lesen Sie die Kriterien nochmals genau."
+        : "Das andere Gerät schreibt gerade die Prompts. Bereiten Sie sich vor: Lesen Sie die Kriterien oben genau. Was verdient 3 Punkte, was 0?"
       : "Das Bau-Gerät schreibt gerade die Prompts."));
     if (d.ichBewerte && z.aufgabe?.bewertenHinweis) box.append(el("div", { class: "hinweis" }, z.aufgabe.bewertenHinweis));
   }
@@ -239,18 +246,8 @@ function bauEditor(d) {
   };
   for (const f of [grund, variante]) f.addEventListener("input", () => { aktualisieren(); speichern(); });
 
-  const einfuegen = (feld, text) => {
-    const start = feld.selectionStart ?? feld.value.length;
-    const ende = feld.selectionEnd ?? start;
-    const vor = feld.value.slice(0, start);
-    const sep = vor && !/\s$/.test(vor) ? " " : "";
-    feld.setRangeText(sep + text, start, ende, "end");
-    feld.dispatchEvent(new Event("input"));
-    feld.focus();
-  };
-
   const grundKnoepfe = el("div", { class: "knopf-zeile" },
-    el("button", { type: "button", class: "zweit", onclick: () => einfuegen(grund, z.aufgabe.text) }, "Aufgabentext einfügen"));
+    el("button", { type: "button", class: "zweit", title: "Fügt einen kurzen Prompt ein, wie man ihn im Alltag schreibt", onclick: () => einfuegen(grund, z.aufgabe.alltag ?? z.aufgabe.text) }, "Alltags-Prompt einfügen"));
   const varKnoepfe = el("div", { class: "knopf-zeile" });
   if (t.aenderung !== "ki") {
     varKnoepfe.append(el("button", { type: "button", class: "zweit", onclick: () => {
@@ -309,6 +306,110 @@ function bauEditor(d) {
   return box;
 }
 
+/** Text dort einfügen, wo der Cursor steht. */
+function einfuegen(feld, text) {
+  const start = feld.selectionStart ?? feld.value.length;
+  const ende = feld.selectionEnd ?? start;
+  const vor = feld.value.slice(0, start);
+  const sep = vor && !/\s$/.test(vor) ? " " : "";
+  feld.setRangeText(sep + text, start, ende, "end");
+  feld.dispatchEvent(new Event("input"));
+  feld.focus();
+}
+
+/** Runde 2: Grundprompt aus Runde 1 (fest) und der verbesserte Prompt (frei). */
+function besserEditor(d) {
+  const z = zustand;
+  const box = el("div", { class: "stapel" });
+  const grundText = d.bauen.grundprompt;
+  const variante = el("textarea", { id: `var-${d.id}`, class: "prompt-feld", rows: 10, maxlength: z.maxPrompt + 200 });
+  variante.value = d.bauen.variante || grundText;
+  const zVar = el("span");
+  zeichenZaehler(variante, z.maxPrompt, zVar);
+  const diffBox = el("div");
+  const warnBox = el("div", { "aria-live": "polite" });
+  const fehlerBox = el("p", { class: "fehler", role: "alert", hidden: true });
+  const mittel = new Set(d.bauen.mittel ?? []);
+  const haken = [["kontext", "Kontext (für wen, wofür, Format, Länge)"], ["beispiel", "Beispiel"], ["anderes", "anderes"]].map(([key, text]) => {
+    const cb = el("input", { type: "checkbox", id: `mittel-${key}-${d.id}`, value: key });
+    cb.checked = mittel.has(key);
+    cb.addEventListener("change", () => {
+      if (cb.checked) mittel.add(key);
+      else mittel.delete(key);
+      speichern();
+    });
+    return el("label", { class: "haken", for: cb.id }, cb, ` ${text}`);
+  });
+
+  const aktualisieren = () => {
+    diffBox.replaceChildren();
+    warnBox.replaceChildren();
+    if (variante.value.trim()) {
+      diffBox.append(el("p", { class: "legende" }, "Was sich gegenüber dem Grundprompt ändert: ", el("ins", {}, "neu"), " ", el("del", {}, "gestrichen")),
+        diffAnsicht(grundText, variante.value));
+      const p = pruefeAenderung(grundText, variante.value, "besser");
+      for (const w of p.warnungen) warnBox.append(el("div", { class: "hinweis warn-box" }, "⚠ ", w));
+    }
+  };
+  let timer = null;
+  const speichern = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => api(`/api/durchgang/${d.id}/entwurf`, {
+      method: "POST", headers: kopf(), body: { variante: variante.value, mittel: [...mittel] },
+    }), 800);
+  };
+  variante.addEventListener("input", () => { aktualisieren(); speichern(); });
+
+  const b = z.aufgabe?.besser ?? {};
+  box.append(
+    el("div", { class: "hinweis" },
+      el("strong", {}, "Erlaubt und sinnvoll: "), "Alles, was dem Modell fehlt. Bewährt haben sich zwei Dinge:",
+      el("ul", {},
+        el("li", {}, el("strong", {}, "Kontext: "), "für wen, wofür, in welchem Format, wie lang. Zum Beispiel: ", el("em", {}, b.kontext ?? "")),
+        el("li", {}, el("strong", {}, "Beispiel: "), "zeigen, wie die Antwort aussehen soll (am besten zu einem anderen Thema). Zum Beispiel: ", el("em", {}, b.beispiel ?? ""))),
+      "Die Bewertung ist dieselbe wie in Runde 1. Keine echten Namen und keine persönlichen Daten."),
+    el("div", { class: "feld" },
+      el("label", {}, "1. Grundprompt aus Runde 1 (bleibt gleich)"),
+      el("div", { class: "vorschau" }, grundText)),
+    el("div", { class: "feld" },
+      el("label", { for: variante.id }, "2. Verbesserter Prompt"),
+      el("p", { class: "klein" }, "Sie dürfen frei umschreiben. Ziel: so gut wie möglich nach den Kriterien."),
+      variante, el("div", { class: "feld-fuss" }, el("span", {}), zVar),
+      el("div", { class: "knopf-zeile" },
+        b.kontext ? el("button", { type: "button", class: "zweit", onclick: () => einfuegen(variante, b.kontext) }, "Kontext-Beispiel einfügen") : null,
+        b.beispiel ? el("button", { type: "button", class: "zweit", onclick: () => einfuegen(variante, b.beispiel) }, "Beispiel-Muster einfügen") : null)),
+    el("fieldset", { class: "feld haken-liste" }, el("legend", {}, "Was haben Sie verwendet? (kommt auf die Karte)"), haken),
+  );
+
+  const start = el("button", { type: "button" }, `Runde 2 starten: je ${z.durchlaeufe}× Grundprompt und verbessert`);
+  start.addEventListener("click", async () => {
+    fehlerBox.hidden = true;
+    const p = pruefeAenderung(grundText, variante.value, "besser");
+    if (!variante.value.trim() || p.warnungen.length) {
+      fehlerBox.textContent = p.warnungen[0] ?? "Schreiben Sie zuerst den verbesserten Prompt.";
+      fehlerBox.hidden = false;
+      return;
+    }
+    if (!confirm("Nach dem Start lässt sich der Prompt nicht mehr ändern. Starten?")) return;
+    start.disabled = true;
+    clearTimeout(timer);
+    const r = await api(`/api/durchgang/${d.id}/start`, {
+      method: "POST", headers: kopf(), body: { variante: variante.value, mittel: [...mittel] },
+    });
+    if (!r.ok) {
+      start.disabled = false;
+      fehlerBox.textContent = fehlerText(r.data);
+      fehlerBox.hidden = false;
+      return;
+    }
+    await laden();
+  });
+  box.append(diffBox, warnBox, el("div", { class: "knopf-zeile" }, start), fehlerBox,
+    el("p", { class: "klein" }, "Beide Prompts laufen neu (frische Antworten), damit die Bewertung blind bleibt."));
+  aktualisieren();
+  return box;
+}
+
 function kiBereich(d, grund, variante) {
   const box = el("div", { class: "karte" });
   const ausgabe = el("div");
@@ -362,7 +463,7 @@ function bewertenBereich(rid, aufgabeFallback) {
       box.replaceChildren(
         el("div", { class: "fortschritt" }, el("span", { style: `width:${Math.round((b.fertig / Math.max(1, b.fertig + b.offen)) * 100)}%` })),
         el("p", {}, `Das Modell antwortet: ${b.fertig} von ${b.fertig + b.offen} Antworten da. Danach bewerten Sie hier.`),
-        a?.bewertenHinweis ? el("div", { class: "hinweis" }, a.bewertenHinweis) : null,
+        a?.bewertenHinweis ? el("div", { class: "hinweis" }, a.bewertenHinweis) : "",
       );
       return;
     }
@@ -434,10 +535,11 @@ function zeichneBewertung(box, rid, b, a) {
       el("strong", {}, `Blind bewerten${b.selbst ? "" : ""}: `),
       b.selbst
         ? "Sie bewerten die Antworten Ihrer eigenen Gruppe. Die Reihenfolge ist gemischt."
-        : `Hier stehen ${b.antworten.length} Antworten in zufälliger Reihenfolge. Sie wissen nicht, welche mit Tipp entstanden sind. Bewerten Sie jede Antwort nach den Kriterien (Fahren Sie mit der Maus über eine Zahl, um die Beschreibung zu sehen).`,
+        : `Hier stehen ${b.antworten.length} Antworten in zufälliger Reihenfolge. Sie wissen nicht, welche ${b.runde === 2 ? "vom verbesserten Prompt stammen" : "mit Tipp entstanden sind"}. Bewerten Sie jede Antwort nach den Kriterien (Fahren Sie mit der Maus über eine Zahl, um die Beschreibung zu sehen).`,
       b.gruppe !== zustand.gruppe.name ? el("span", {}, ` Sie bewerten für die Gruppe ${b.gruppe}.`) : null),
     el("details", { class: "verlauf-box" }, el("summary", {}, "Aufgabe und Kriterien"), aufgabeAnsicht(a)),
-    b.fehler ? el("p", { class: "klein" }, `${b.fehler} Antwort(en) hatten einen Fehler und fehlen.`) : null,
+    // replaceChildren schreibt null als Text «null»: darum "".
+    b.fehler ? el("p", { class: "klein" }, `${b.fehler} Antwort(en) hatten einen Fehler und fehlen.`) : "",
     el("div", { class: "antworten" }, karten),
     zaehler, el("div", { class: "knopf-zeile" }, abschicken), fehlerBox,
   );
@@ -445,12 +547,12 @@ function zeichneBewertung(box, rid, b, a) {
 }
 
 function kreuzKarte(k) {
-  const box = el("div", { class: "karte" }, el("h2", {}, `Über Kreuz: Bewerten für die Gruppe ${k.gruppe}`));
+  const box = el("div", { class: "karte" }, el("h2", {}, `Über Kreuz: ${k.durchgang?.art === "besser" ? "Runde 2 " : ""}bewerten für die Gruppe ${k.gruppe}`));
   if (!k.durchgang || k.durchgang.status === "bauen") {
     box.append(el("p", {}, `Die Gruppe ${k.gruppe} schreibt noch ihre Prompts. Bereiten Sie sich vor:`), aufgabeAnsicht(k.aufgabe));
   } else if (k.durchgang.status === "fertig") {
     box.append(el("p", {}, "Bewertung abgeschickt. Das Ergebnis:"), k.ergebnis && k.aufgabe
-      ? ergebnisAnsicht(k.ergebnis, k.aufgabe, { korrigieren: korrektur(k.durchgang.id) }) : null);
+      ? ergebnisAnsicht(k.ergebnis, k.aufgabe, { korrigieren: korrektur(k.durchgang.id) }) : "");
   } else {
     box.append(bewertenBereich(k.durchgang.id, k.aufgabe));
   }
@@ -463,7 +565,7 @@ function kartenForm() {
   const z = zustand;
   const box = el("div", { class: "karte" }, el("h2", {}, "Aufgabe 3: Ihre Karte fürs Poster"));
   if (!z.kannKarte) {
-    box.append(el("p", {}, "Ihre Karte:"), kartenVorschau(z.karte.urteil, z.karte.beleg, z.karte.soGehts));
+    box.append(el("p", {}, "Ihre Karte:"), kartenVorschau(z.karte.urteil, z.karte.beleg, z.karte.soGehts, z.karte.besserBeispiel));
     if (z.karte.verschoben) box.append(el("p", { class: "klein" }, "Die Lehrperson hat die Karte nach der Diskussion in eine andere Spalte geschoben."));
     return box;
   }
@@ -472,15 +574,20 @@ function kartenForm() {
   beleg.value = z.karte?.beleg ?? z.gesamt.beleg ?? "";
   const soGehts = el("textarea", { id: "karte-so", rows: 3, maxlength: 150, placeholder: z.tipp?.soGehts ?? "" });
   soGehts.value = z.karte?.soGehts ?? "";
+  const r2 = z.gesamt.runde2;
+  const besserBeispiel = el("textarea", { id: "karte-besser", rows: 3, maxlength: 150 });
+  besserBeispiel.value = z.karte?.besserBeispiel || r2?.beispielVorschlag || "";
   const zb = el("span");
   const zs = el("span");
+  const zbb = el("span");
   zeichenZaehler(beleg, 150, zb);
   zeichenZaehler(soGehts, 150, zs);
+  zeichenZaehler(besserBeispiel, 150, zbb);
   const vorschau = el("div");
   const status = el("p", { class: "klein", role: "status" }, kartenMeldung);
   const knoepfe = Object.entries(URTEILE).map(([key, name]) =>
     el("button", { type: "button", "data-u": key, "aria-pressed": String(urteil === key) }, name));
-  const neuZeichnen = () => vorschau.replaceChildren(kartenVorschau(urteil, beleg.value, soGehts.value || z.tipp?.soGehts));
+  const neuZeichnen = () => vorschau.replaceChildren(kartenVorschau(urteil, beleg.value, soGehts.value || z.tipp?.soGehts, r2 ? besserBeispiel.value : ""));
   for (const b of knoepfe) {
     b.addEventListener("click", () => {
       urteil = b.dataset.u;
@@ -490,37 +597,47 @@ function kartenForm() {
   }
   beleg.addEventListener("input", neuZeichnen);
   soGehts.addEventListener("input", neuZeichnen);
+  besserBeispiel.addEventListener("input", neuZeichnen);
   const speichern = el("button", { type: "button" }, "Karte speichern");
   speichern.addEventListener("click", async () => {
     if (!urteil) {
       status.textContent = "Bitte ein Urteil wählen.";
       return;
     }
-    const r = await api("/api/gruppe/karte", { method: "POST", headers: kopf(), body: { urteil, beleg: beleg.value, soGehts: soGehts.value } });
+    const r = await api("/api/gruppe/karte", { method: "POST", headers: kopf(), body: { urteil, beleg: beleg.value, soGehts: soGehts.value, besserBeispiel: r2 ? besserBeispiel.value : "" } });
     kartenMeldung = r.ok ? "Gespeichert. Die Karte erscheint auf dem Poster." : "";
     status.textContent = r.ok ? kartenMeldung : fehlerText(r.data);
   });
-  box.append(
+  box.append(...[
     el("p", { class: "klein" }, `Tipp: ${z.tipp?.name ?? ""}`),
     z.gesamt.vorschlag ? el("p", { class: "klein" }, `Vorschlag der App: ${URTEILE[z.gesamt.vorschlag.urteil]}. Sie entscheiden.`) : null,
+    z.gesamt.vorschlag?.decke ? el("p", { class: "klein" }, "«Nicht messbar» heisst: Ihr Test konnte keinen Unterschied zeigen, weil beide Varianten fast gleich viele Punkte hatten (Decke).") : null,
     el("div", { class: "feld" }, el("label", {}, "Unser Urteil"), el("div", { class: "urteil-wahl", role: "group", "aria-label": "Urteil" }, knoepfe)),
     el("div", { class: "feld" }, el("label", { for: "karte-beleg" }, "Unser Beleg"), el("p", { class: "klein" }, "Aus Ihren Zahlen vorausgefüllt. Sie dürfen ihn anpassen."), beleg, el("div", { class: "feld-fuss" }, el("span"), zb)),
     el("div", { class: "feld" }, el("label", { for: "karte-so" }, "So geht's (ein kurzer Beispiel-Prompt)"), soGehts, el("div", { class: "feld-fuss" }, el("span", {}, "Keine echten Namen. Die Karte hängt nachher im Schulzimmer."), zs)),
+    r2 ? el("div", { class: "feld" },
+      el("label", { for: "karte-besser" }, "Und so ging's besser (aus Runde 2)"),
+      el("p", { class: "klein" }, `Kommt automatisch auf die Karte: «${r2.zeile}». Dazu ein kurzes Stück aus Ihrem verbesserten Prompt (vorausgefüllt, Sie dürfen es kürzen oder ändern).`),
+      besserBeispiel, el("div", { class: "feld-fuss" }, el("span"), zbb)) : null,
     el("p", { class: "klein" }, "Vorschau:"), vorschau,
     el("div", { class: "knopf-zeile" }, speichern), status,
-  );
+  ].filter(Boolean)); // append() schreibt null sonst als Text
   neuZeichnen();
   return box;
 }
 
-function kartenVorschau(urteil, beleg, soGehts) {
+function kartenVorschau(urteil, beleg, soGehts, besserBeispiel = "") {
   const z = zustand;
+  const r2 = z.gesamt.runde2;
   return el("div", { class: "poster", style: "max-width:360px" },
     urteil ? el("div", { class: `poster-kopf ${urteil}` }, URTEILE[urteil]) : null,
     el("div", { class: `pkarte ${urteil ?? "egal"}` },
       el("div", { class: "t" }, z.tipp?.name ?? ""),
+      urteil ? el("div", { class: "u" }, urteilMitAufgabe(urteil, z.aufgabe?.bei)) : null,
       el("div", { class: "s" }, `«${soGehts ?? ""}»`),
-      el("div", { class: "b" }, beleg)));
+      el("div", { class: "b" }, beleg),
+      r2 ? el("div", { class: "besser" }, el("strong", {}, "Und so ging's besser: "), r2.zeile,
+        besserBeispiel ? el("span", { class: "s" }, ` «${besserBeispiel}»`) : null) : null));
 }
 
 // ---------- Start ----------

@@ -2,7 +2,7 @@
 
 import { $, el, api, zeige, speicher, regelmaessig, markdown, datum, fehlerText } from "./gemeinsam.js";
 import { ergebnisAnsicht, hinweisListe, diffAnsicht, aufgabeAnsicht } from "./ergebnis.js";
-import { fmt, URTEILE } from "./statistik.js";
+import { fmt, URTEILE, urteilMitAufgabe } from "./statistik.js";
 
 let code = speicher.get("lehrercode");
 let sitzungId = null;
@@ -16,10 +16,14 @@ const L = (pfad, opt = {}) => api(pfad, { ...opt, headers: { ...kopf(), ...(opt.
 
 const PHASEN = [
   ["zufall", "1 Zufall", "Die Paare schicken einen Prompt 3× und vergleichen. Gruppen gründen geht schon."],
-  ["experiment", "2 Experiment", "Gruppen bauen, starten und bewerten blind. Zuteilen nicht vergessen."],
-  ["karten", "3 Karten", "Die Gruppen gestalten ihre Karte. Experimente laufen noch zu Ende."],
-  ["poster", "4 Poster", "Beamer-Ansicht «Poster». Die SuS können nichts mehr ändern."],
+  ["experiment", "2 Runde 1", "Runde 1: Tipp testen. Gruppen bauen, starten und bewerten blind. Zuteilen nicht vergessen."],
+  ["runde2", "3 Runde 2", "Runde 2: Schlagen Sie Ihren Grundprompt. Rollen tauschen, Kontext und Beispiel. Runde 1 läuft noch zu Ende."],
+  ["karten", "4 Karten", "Die Gruppen gestalten ihre Karte. Experimente laufen noch zu Ende."],
+  ["poster", "5 Poster", "Beamer-Ansicht «Poster». Die SuS können nichts mehr ändern."],
 ];
+
+/** Phase lesbar, z. B. «3 Runde 2» statt «runde2». */
+const phaseName = (key) => (key === "beendet" ? "beendet" : PHASEN.find(([k]) => k === key)?.[1] ?? key);
 
 function usd(x) {
   return `${(x ?? 0).toFixed(2)} USD`;
@@ -65,7 +69,7 @@ async function liste() {
       const s = offen.get(k);
       return el("div", { class: "karte" },
         el("h2", {}, `Klasse ${k}`),
-        s ? el("p", {}, `Offene Sitzung seit ${datum(s.erstellt)}, Phase ${s.phase}.`) : el("p", { class: "klein" }, "Keine offene Sitzung."),
+        s ? el("p", {}, `Offene Sitzung seit ${datum(s.erstellt)}, Phase «${phaseName(s.phase)}».`) : el("p", { class: "klein" }, "Keine offene Sitzung."),
         s ? el("button", { type: "button", onclick: () => oeffnen(s.id) }, "Öffnen")
           : el("button", { type: "button", onclick: async () => {
             const n = await L("/api/lehrer/sitzung", { method: "POST", body: { klasse: k } });
@@ -77,7 +81,7 @@ async function liste() {
   $("#sitzungen").replaceChildren(
     el("tr", {}, ["Klasse", "Eröffnet", "Phase", "Gruppen", "Modell", "Kosten", "Löschung", ""].map((t) => el("th", {}, t))),
     ...r.data.sitzungen.map((s) => el("tr", {},
-      el("td", {}, s.klasse), el("td", {}, datum(s.erstellt)), el("td", {}, s.phase), el("td", { class: "zahl" }, s.gruppen),
+      el("td", {}, s.klasse), el("td", {}, datum(s.erstellt)), el("td", {}, phaseName(s.phase)), el("td", { class: "zahl" }, s.gruppen),
       el("td", {}, s.modell.kurz), el("td", { class: "zahl" }, usd(s.kosten)), el("td", {}, datum(s.loeschenAb)),
       el("td", {}, el("button", { type: "button", class: "link", onclick: () => oeffnen(s.id) }, "öffnen")))),
   );
@@ -106,7 +110,8 @@ function zeichneSitzung() {
   const s = daten.sitzung;
   $("#s-titel").textContent = `Klasse ${s.klasse}`;
   $("#phasen").replaceChildren(
-    ...PHASEN.map(([key, titel]) => el("button", { type: "button", "aria-current": String(s.phase === key), onclick: () => phase(key) }, titel)),
+    ...PHASEN.filter(([key]) => key !== "runde2" || s.runde2 || s.phase === "runde2")
+      .map(([key, titel]) => el("button", { type: "button", "aria-current": String(s.phase === key), onclick: () => phase(key) }, titel)),
   );
   const info = PHASEN.find(([k]) => k === s.phase);
   $("#phase-info").textContent = s.phase === "beendet" ? "Die Lektion ist beendet." : (info?.[2] ?? "");
@@ -120,7 +125,7 @@ function zeichneSitzung() {
     for (let n = k.durchlaeufe.min; n <= k.durchlaeufe.max; n++) ns.push(el("option", { value: n, selected: n === s.durchlaeufe }, String(n)));
     $("#set-n").replaceChildren(...ns);
   }
-  $("#set-zweiter").checked = s.zweiter;
+  $("#set-runde2").checked = s.runde2;
   $("#set-namen").checked = s.namenPoster;
   $("#modell-info").textContent = s.modellGesperrt
     ? "Das Modell ist fest, weil schon ein Experiment läuft (sonst wären die Gruppen nicht vergleichbar)."
@@ -157,14 +162,14 @@ async function einstellungen() {
       id: sitzungId,
       modell: $("#set-modell").value,
       durchlaeufe: Number($("#set-n").value),
-      zweiter: $("#set-zweiter").checked,
+      runde2: $("#set-runde2").checked,
       namenPoster: $("#set-namen").checked,
     },
   });
   if (!r.ok) alert(r.data.error === "modell-gesperrt" ? "Das Modell ist fest, weil schon ein Experiment läuft." : fehlerText(r.data));
   await laden();
 }
-for (const id of ["set-modell", "set-n", "set-zweiter", "set-namen"]) $(`#${id}`).addEventListener("change", einstellungen);
+for (const id of ["set-modell", "set-n", "set-runde2", "set-namen"]) $(`#${id}`).addEventListener("change", einstellungen);
 
 // ---------- Gruppen-Tabelle ----------
 
@@ -204,6 +209,7 @@ function ergebnisZelle(g) {
   if (!g.ergebnis) return el("span", { class: "klein" }, "–");
   return el("span", {}, `ohne ${fmt(g.ergebnis.ohne)} · mit ${fmt(g.ergebnis.mit)}`,
     g.ergebnis.vorschlag ? el("span", { class: "klein" }, ` → ${URTEILE[g.ergebnis.vorschlag]}`) : null,
+    g.runde2?.mit != null ? el("span", { class: "klein" }, el("br"), `Runde 2: ${fmt(g.runde2.ohne)} → ${fmt(g.runde2.mit)}`) : null,
     g.karte ? el("span", { class: "badge gut" }, "Karte") : null);
 }
 
@@ -322,23 +328,28 @@ async function gruppeLesen(gid) {
     aufgabeAnsicht(g.aufgabe, { mitKriterien: false }),
     g.loesung ? el("p", { class: "klein" }, `Lösung: ${g.loesung}`) : null);
   for (const d of g.durchgaenge) {
-    box.append(el("h3", {}, `Durchgang ${d.nr} · ${d.status}${d.modell ? ` · ${d.modell}` : ""}`));
+    const besser = d.art === "besser";
+    box.append(el("h3", {}, `${besser ? "Runde 2" : `Runde 1 (Durchgang ${d.nr})`} · ${d.status}${d.modell ? ` · ${d.modell}` : ""}`));
+    if (besser && d.mittel.length) box.append(el("p", { class: "klein" }, `Verwendet: ${d.mittel.join(", ")}`));
     if (d.warnungen.length) box.append(el("div", { class: "hinweis warn-box" }, d.warnungen.map((w) => el("p", {}, `⚠ ${w}`))));
     box.append(el("p", { class: "klein" }, "Grundprompt:"), el("div", { class: "vorschau" }, d.grundprompt || "(leer)"));
-    if (d.variante) box.append(el("p", { class: "klein" }, "Mit Tipp (Änderungen):"), diffAnsicht(d.grundprompt, d.variante));
+    if (d.variante) box.append(el("p", { class: "klein" }, besser ? "Verbessert (Änderungen):" : "Mit Tipp (Änderungen):"), diffAnsicht(d.grundprompt, d.variante));
     for (const v of d.ki) box.append(el("details", { class: "verlauf-box" }, el("summary", {}, "Vorschlag der KI"), el("div", { class: "vorschau" }, v.text)));
     if (d.ergebnis && g.aufgabe) {
       box.append(ergebnisAnsicht(d.ergebnis, g.aufgabe));
     } else if (d.antworten.length) {
       box.append(el("div", { class: "antworten" }, d.antworten.map((a) =>
         el("article", { class: `antwort ${a.variante === "o" ? "ohne" : "mit"}` },
-          el("div", { class: "antwort-kopf" }, el("strong", {}, `Platz ${a.platz} · ${a.variante === "o" ? "ohne" : "mit"} Tipp`), el("span", { class: "badge" }, a.status)),
+          el("div", { class: "antwort-kopf" }, el("strong", {}, `Platz ${a.platz} · ${a.variante === "o" ? (besser ? "Grundprompt" : "ohne Tipp") : (besser ? "verbessert" : "mit Tipp")}`), el("span", { class: "badge" }, a.status)),
           a.filter ? el("p", { class: "fehler" }, "Wortfilter: Die Antwort enthält ein gesperrtes Wort.") : null,
           a.text ? markdown(a.text) : null,
           a.punkte ? el("p", { class: "klein" }, `Punkte: ${JSON.stringify(a.punkte)}`) : null))));
     }
   }
-  if (g.karte) box.append(el("h3", {}, "Karte"), el("p", {}, `${URTEILE[g.karte.urteil]} · «${g.karte.soGehts}» · ${g.karte.beleg}`));
+  if (g.karte) {
+    box.append(el("h3", {}, "Karte"), el("p", {}, `${urteilMitAufgabe(g.karte.urteil, g.karte.bei)} · «${g.karte.soGehts}» · ${g.karte.beleg}`));
+    if (g.karte.besser) box.append(el("p", {}, `Und so ging's besser: ${g.karte.besser.zeile}${g.karte.besser.beispiel ? ` «${g.karte.besser.beispiel}»` : ""}`));
+  }
   dialog(box, true);
 }
 
@@ -383,25 +394,34 @@ function zeichnePosterEdit() {
   $("#poster-edit").replaceChildren(poster(daten.karten, { bearbeiten: true, namen: true }));
 }
 
-const ORDNUNG = ["hilft", "egal", "schadet"];
+// Drei Spalten; «nicht messbar» steht in einem schmalen Band darunter. ← → wandert durch alle vier.
+const SPALTEN = ["hilft", "egal", "schadet"];
+const ORDNUNG = [...SPALTEN, "nichtmessbar"];
 
 function poster(karten, { bearbeiten = false, namen = false, klasse = null } = {}) {
-  const spalten = ORDNUNG.map((u) =>
+  const spalten = SPALTEN.map((u) =>
     el("div", {},
       el("div", { class: `poster-kopf ${u}` }, URTEILE[u]),
       karten.filter((k) => k.urteil === u).map((k) => posterKarte(k, { bearbeiten, namen }))));
+  const nm = karten.filter((k) => k.urteil === "nichtmessbar");
   return el("div", { class: "poster" },
     el("h1", {}, "So schreiben Sie gute KI-Prompts"),
     klasse ? el("p", { class: "unter" }, `Getestet von der Klasse ${klasse}: Jede Karte ist ein Experiment.`) : null,
     el("div", { class: "poster-spalten" }, spalten),
+    nm.length ? el("div", { class: "poster-band" },
+      el("h2", {}, "Nicht messbar: Beide Varianten hatten fast gleich viele Punkte (Decke). Der Test konnte keinen Unterschied zeigen."),
+      el("div", { class: "band-karten" }, nm.map((k) => posterKarte(k, { bearbeiten, namen })))) : null,
     el("div", { class: "poster-fuss" }, "Fairer Test: Gleiche Aufgabe · nur eine Änderung · mehrmals · blind bewerten"));
 }
 
 function posterKarte(k, { bearbeiten, namen }) {
   const karte = el("div", { class: `pkarte ${k.urteil}${k.sichtbar ? "" : " aus"}` },
     el("div", { class: "t" }, k.tipp),
+    el("div", { class: "u" }, urteilMitAufgabe(k.urteil, k.bei)),
     el("div", { class: "s" }, `«${k.soGehts}»`),
     el("div", { class: "b" }, k.beleg),
+    k.besser ? el("div", { class: "besser" }, el("strong", {}, "Und so ging's besser: "), k.besser.zeile,
+      k.besser.beispiel ? el("span", {}, ` «${k.besser.beispiel}»`) : null) : null,
     namen ? el("div", { class: "g" }, `Gruppe ${k.gruppe}${k.verschoben ? " · verschoben" : ""}`) : null);
   if (bearbeiten) {
     const i = ORDNUNG.indexOf(k.urteil);
@@ -413,13 +433,18 @@ function posterKarte(k, { bearbeiten, namen }) {
     };
     karte.append(el("div", { class: "knoepfe" },
       el("button", { type: "button", disabled: i === 0, "aria-label": "eine Spalte nach links", onclick: () => aendern({ urteil: ORDNUNG[i - 1] }) }, "←"),
-      el("button", { type: "button", disabled: i === 2, "aria-label": "eine Spalte nach rechts", onclick: () => aendern({ urteil: ORDNUNG[i + 1] }) }, "→"),
+      el("button", { type: "button", disabled: i === ORDNUNG.length - 1, "aria-label": "eine Spalte nach rechts", onclick: () => aendern({ urteil: ORDNUNG[i + 1] }) }, "→"),
       el("button", { type: "button", onclick: () => {
         const so = prompt("So geht's (höchstens 150 Zeichen):", k.soGehts);
         if (so === null) return;
         const beleg = prompt("Unser Beleg (höchstens 150 Zeichen):", k.beleg);
         if (beleg === null) return;
-        aendern({ soGehts: so, beleg });
+        let besserBeispiel;
+        if (k.besser) {
+          besserBeispiel = prompt("Und so ging's besser, Beispiel (höchstens 150 Zeichen, darf leer sein):", k.besser.beispiel);
+          if (besserBeispiel === null) return;
+        }
+        aendern({ soGehts: so, beleg, ...(besserBeispiel !== undefined ? { besserBeispiel } : {}) });
       } }, "Text"),
       el("button", { type: "button", onclick: () => aendern({ sichtbar: !k.sichtbar }) }, k.sichtbar ? "ausblenden" : "einblenden")));
   }
@@ -487,7 +512,7 @@ async function beamerLaden() {
   if (!r.ok) return;
   const b = r.data;
   const tabs = [["zufall", "Zufall"], ["experiment", "Experiment"], ["poster", "Poster"]];
-  const standard = b.phase === "karten" ? "experiment" : b.phase === "beendet" ? "poster" : b.phase;
+  const standard = ["karten", "runde2"].includes(b.phase) ? "experiment" : b.phase === "beendet" ? "poster" : b.phase;
   const aktiv = beamerTab ?? standard;
   $("#beamer-tabs").replaceChildren(...tabs.map(([k, t]) =>
     el("button", { type: "button", role: "tab", "aria-selected": String(aktiv === k), onclick: () => {
@@ -508,7 +533,7 @@ async function beamerLaden() {
           el("p", { class: "klein" }, "Auf der Lehrpersonen-Seite einen Durchgang «Auf den Beamer» legen.")));
   } else if (aktiv === "experiment") {
     inhalt.replaceChildren(el("div", {},
-      el("h1", {}, "Aufgabe 2: Experiment"),
+      el("h1", {}, b.phase === "runde2" ? "Runde 2: Schlagen Sie Ihren Grundprompt" : "Aufgabe 2: Experiment"),
       el("p", { class: "lead" }, `Fairer Test: Gleiche Aufgabe · nur eine Änderung · mehrmals (je ${b.durchlaeufe}×) · blind bewerten. Modell: ${b.modell.name}.`),
       el("div", { class: "tabelle-wrap" }, el("table", { class: "tabelle" },
         el("tr", {}, ["Gruppe", "Tipp", "Aufgabe", "Stand"].map((t) => el("th", {}, t))),

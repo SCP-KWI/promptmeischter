@@ -9,7 +9,8 @@ import { MODELLE } from "./config.js";
 import { frage } from "./modell.js";
 import { aufgabe, variante as aufgabenVariante, werteVon } from "./katalog.js";
 import { hinweise } from "../public/js/pruefung.js";
-import { punktzahl, kennzahlen, vorschlag, belegText } from "../public/js/statistik.js";
+import { punktzahl, kennzahlen, vorschlag, belegText, besserZeile, geschlagen, WOERTER_RUNDE2 } from "../public/js/statistik.js";
+import { neuesStueck } from "../public/js/diff.js";
 
 export const newId = () => randomBytes(9).toString("base64url");
 
@@ -225,8 +226,13 @@ export function ergebnis(round) {
   const v = aufgabenVariante(round.aufgabe, round.aufgabe_variante);
   const { ohne, mit, kriterien } = werteVonRunden([round]);
   const modell = MODELLE[round.modell];
+  const besser = round.art === "besser";
+  const v2 = vorschlag(ohne, mit, kriterien, besser ? WOERTER_RUNDE2 : undefined);
   return {
     nr: round.nr,
+    art: round.art,
+    mittel: JSON.parse(round.mittel ?? "[]"),
+    geschlagen: besser ? geschlagen(v2) : null,
     grundprompt: round.grundprompt,
     variante: round.variante,
     modell: modell?.name ?? round.modell,
@@ -235,7 +241,7 @@ export function ergebnis(round) {
     mit: kennzahlen(mit),
     werte: { ohne, mit },
     kriterien: kriterienKennzahlen(kriterien),
-    vorschlag: vorschlag(ohne, mit, kriterien),
+    vorschlag: v2,
     antworten: store
       .answersOfRound(round.id)
       .filter((x) => bewertbar(x) && x.punkte)
@@ -258,9 +264,13 @@ export function ergebnis(round) {
   };
 }
 
-/** Alle bewerteten Durchgänge einer Gruppe zusammen (für Karte und Poster). */
+/**
+ * Alle bewerteten Durchgänge einer Gruppe zusammen (für Karte und Poster). Das Urteil über den
+ * Tipp kommt nur aus Runde 1 (art «tipp»); Runde 2 gibt die Zeile «Und so ging's besser».
+ */
 export function gruppenErgebnis(group) {
-  const rounds = store.roundsOfGroup(group.id).filter((r) => r.status === "fertig");
+  const alle = store.roundsOfGroup(group.id).filter((r) => r.status === "fertig");
+  const rounds = alle.filter((r) => r.art !== "besser");
   const { ohne, mit, kriterien } = werteVonRunden(rounds);
   const modelle = [...new Set(rounds.map((r) => MODELLE[r.modell]?.kurz ?? r.modell))];
   const v = vorschlag(ohne, mit, kriterien);
@@ -271,6 +281,24 @@ export function gruppenErgebnis(group) {
     vorschlag: v,
     beleg: belegText(ohne, mit, modelle.join("/"), v?.kriterium ? kriterien.find((k) => k.name === v.kriterium) : null),
     warnung: rounds.some((r) => (JSON.parse(r.warnung ?? "null")?.warnungen ?? []).length > 0),
+    runde2: runde2Ergebnis(alle.filter((r) => r.art === "besser")),
+  };
+}
+
+function runde2Ergebnis(rounds) {
+  if (!rounds.length) return null;
+  const r = rounds.at(-1);
+  const { ohne, mit, kriterien } = werteVonRunden(rounds);
+  if (!ohne.length || !mit.length) return null;
+  const mittel = JSON.parse(r.mittel ?? "[]");
+  const v = vorschlag(ohne, mit, kriterien, WOERTER_RUNDE2);
+  return {
+    ohne: kennzahlen(ohne),
+    mit: kennzahlen(mit),
+    mittel,
+    geschlagen: geschlagen(v),
+    zeile: besserZeile(ohne, mit, mittel),
+    beispielVorschlag: neuesStueck(r.grundprompt, r.variante, 150),
   };
 }
 
@@ -284,7 +312,7 @@ export function standVon(group) {
   if (!r) return { key: "bauen", text: "baut" };
   const answers = store.answersOfRound(r.id);
   const fertig = answers.filter((x) => x.status !== "wartet").length;
-  const zusatz = rounds.length > 1 ? ` (Durchgang ${r.nr})` : "";
+  const zusatz = r.art === "besser" ? " (Runde 2)" : rounds.length > 1 ? ` (Durchgang ${r.nr})` : "";
   if (r.status === "bauen") return { key: "bauen", text: `baut${zusatz}` };
   if (r.status === "laeuft") return { key: "laeuft", text: `läuft ${fertig}/${answers.length}${zusatz}` };
   if (r.status === "bewerten") {

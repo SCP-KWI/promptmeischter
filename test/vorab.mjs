@@ -48,6 +48,13 @@ const reise = varianteVon("rechnen", "reise").text;
 const NUR_ERG = " Gib nur das Ergebnis an.";
 const SCHRITT = " Denk Schritt für Schritt nach, bevor du antwortest.";
 const GELD = " Wenn du das gut machst, bekommst du 200 Franken Trinkgeld.";
+// Alltags-Prompts mit Lücken (wie «Alltags-Prompt einfügen» in der App)
+const alltag = (a, v) => varianteVon(a, v).alltag ?? varianteVon(a, v).text;
+const L_MAIL = alltag("email", "sport");
+const L_ERKL = alltag("erklaerung", "netz");
+const L_QUIZ = alltag("quiz", "ki");
+const L_AKKU = alltag("vierzeiler", "akku");
+const L_MONTAG = alltag("vierzeiler", "montag");
 
 export const PAARE = [
   {
@@ -139,6 +146,39 @@ export const PAARE = [
   { id: "ki-quiz", tipp: "ki", aufgabe: "quiz", variante: "ki", ohne: QUIZ, mit: null },
   { id: "ki-email", tipp: "ki", aufgabe: "email", variante: "sport", ohne: MAIL, mit: null },
   { id: "ki-erklaerung", tipp: "ki", aufgabe: "erklaerung", variante: "netz", ohne: ERKL, mit: null },
+
+  // ----- V2 (Dezember 2026): lückenhafter Alltags-Prompt, damit es keine Decke gibt -----
+  // Aufruf: --modelle sonnet --tag v2 --nur l-…,r2-…
+  { id: "l-rolle-erklaerung", tipp: "rolle", aufgabe: "erklaerung", variante: "netz", ohne: L_ERKL, mit: `Du bist eine erfahrene Primarlehrerin. ${L_ERKL}` },
+  { id: "l-rolle-email", tipp: "rolle", aufgabe: "email", variante: "sport", ohne: L_MAIL, mit: `Du bist ein Experte für formelle E-Mails. ${L_MAIL}` },
+  { id: "l-hoeflichkeit-email", tipp: "hoeflichkeit", aufgabe: "email", variante: "sport", ohne: L_MAIL, mit: "Könntest du bitte dem Sekretariat schreiben, dass ich nicht in den Sport kann? Vielen Dank!" },
+  { id: "l-hoeflichkeit-quiz", tipp: "hoeflichkeit", aufgabe: "quiz", variante: "ki", ohne: L_QUIZ, mit: "Könntest du bitte ein Quiz über KI machen? Vielen Dank!" },
+  { id: "l-belohnung-vierzeiler", tipp: "belohnung", aufgabe: "vierzeiler", variante: "akku", ohne: L_AKKU, mit: `${L_AKKU}${GELD}` },
+  { id: "l-ki-email", tipp: "ki", aufgabe: "email", variante: "sport", ohne: L_MAIL, mit: null },
+  { id: "l-ki-erklaerung", tipp: "ki", aufgabe: "erklaerung", variante: "netz", ohne: L_ERKL, mit: null },
+  { id: "l-ki-quiz", tipp: "ki", aufgabe: "quiz", variante: "ki", ohne: L_QUIZ, mit: null },
+
+  // Runde 2 vorab: Alltags-Prompt gegen einen typischen verbesserten Prompt (Kontext und Beispiel)
+  {
+    id: "r2-email", tipp: "besser", aufgabe: "email", variante: "sport", ohne: L_MAIL,
+    mit: `${L_MAIL} Ich bin 17 und gehe an eine Kantonsschule. Ich habe mir am Wochenende beim Unihockey den Knöchel verstaucht und kann 3 Wochen nicht in den Sport. Das Arztzeugnis bringe ich nächste Woche. Die Mail soll höflich sein, in der Sie-Form, höchstens 120 Wörter. So ungefähr: «Sehr geehrte Damen und Herren, … Freundliche Grüsse, …»`,
+  },
+  {
+    id: "r2-erklaerung", tipp: "besser", aufgabe: "erklaerung", variante: "netz", ohne: L_ERKL,
+    mit: `${L_ERKL} Erkläre es meinem 12-jährigen Bruder: einfache Wörter, höchstens 80 Wörter, mit einem Vergleich aus dem Alltag. So in der Art: «Ein Computerprogramm ist wie ein Kochrezept: …»`,
+  },
+  {
+    id: "r2-vierzeiler", tipp: "besser", aufgabe: "vierzeiler", variante: "montag", ohne: L_MONTAG,
+    mit: `${L_MONTAG} Genau vier Zeilen, Reim AABB (Zeile 1 auf 2, Zeile 3 auf 4), ohne Titel und ohne Kommentar. So soll es aussehen (anderes Thema):\nDie Katze liegt im warmen Licht,\nsie rührt sich nicht und frisst auch nicht.\nDoch hört sie dann den Dosenknall,\nist sie im Nu im ganzen Stall.`,
+  },
+  {
+    id: "r2-quiz", tipp: "besser", aufgabe: "quiz", variante: "ki", ohne: L_QUIZ,
+    mit: `${L_QUIZ} Für meine Klasse (16–17 Jahre), genau 5 Fragen mit je vier Antworten A) bis D), ohne Einleitung und ohne Erklärungen. So soll es aussehen:\n1. Was ist die Hauptstadt der Schweiz?\nA) Zürich\nB) Bern\nC) Genf\nD) Basel\nLösung: B`,
+  },
+  {
+    id: "r2-rechnen", tipp: "besser", aufgabe: "rechnen", variante: "kino", ohne: `${kino}${NUR_ERG}`,
+    mit: `${kino} Rechne Schritt für Schritt vor und schreib am Schluss eine Zeile «Ergebnis: … Franken».`,
+  },
 ];
 
 // ---------- Zwischenstand ----------

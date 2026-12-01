@@ -3,6 +3,7 @@
 // (SIL Open Font License), gemacht für gute Lesbarkeit, auch aus Distanz.
 
 import PDFDocument from "pdfkit";
+import { urteilMitAufgabe } from "../public/js/statistik.js";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -20,12 +21,16 @@ const FARBE = {
   hilft: "#2f6b3a",
   egal: "#5f6662",
   schadet: "#a3271f",
+  nichtmessbar: "#4a5a78",
 };
 const SPALTEN = [
   { key: "hilft", titel: "Hilft" },
   { key: "egal", titel: "Egal" },
   { key: "schadet", titel: "Schadet" },
 ];
+// «Nicht messbar» ist keine eigene Spalte, sondern ein schmales Band über der Fusszeile.
+const ALLE = [...SPALTEN, { key: "nichtmessbar", titel: "Nicht messbar" }];
+const BAND_TEXT = "Beide Varianten hatten fast gleich viele Punkte (Decke). Der Test konnte keinen Unterschied zeigen.";
 
 function neuesDokument(size, layout = "portrait") {
   const doc = new PDFDocument({ size, layout, margin: 0, autoFirstPage: false, info: { Title: "So schreiben Sie gute KI-Prompts", Creator: "Promptmeischter" } });
@@ -62,44 +67,57 @@ const zitat = (t) => `«${String(t).replace(/^[«"“„']+|[»"”']+$/g, "")}�
 
 const A2 = { w: mm(420), h: mm(594) };
 
+/**
+ * Inhalt einer Posterkarte: Tipp, Urteil mit Aufgabe, So geht's, Beleg, «Und so ging's besser».
+ * Mit zeichnen = false wird nur gemessen. Gibt das untere Ende zurück.
+ */
+function karteInhalt(doc, k, x, y, innen, f, namen, zeichnen) {
+  let cy = y;
+  const block = (font, size, text, farbe, opts = {}, abstand = 0) => {
+    cy += abstand;
+    doc.font(font).fontSize(size);
+    const h = doc.heightOfString(text, { width: innen, ...opts });
+    if (zeichnen) {
+      doc.fillColor(farbe);
+      T(doc, text, x, cy, { width: innen, ...opts });
+    }
+    cy += h;
+  };
+  block("B", 34 * f, k.tipp, FARBE.text, { lineGap: 2 * f });
+  block("B", Math.max(14, 22 * f), urteilMitAufgabe(k.urteil, k.bei), FARBE[k.urteil] ?? FARBE.grau, { lineGap: 1 * f }, 4 * f);
+  block("R", 28 * f, zitat(k.soGehts), FARBE.text, { lineGap: 3 * f }, 10 * f);
+  block("R", Math.max(14, 22 * f), k.beleg, FARBE.grau, { lineGap: 2 * f }, 10 * f);
+  if (k.besser) {
+    cy += 10 * f;
+    if (zeichnen) {
+      doc.save();
+      doc.moveTo(x, cy).lineTo(x + innen, cy).dash(4, { space: 4 }).lineWidth(1).strokeColor(FARBE.rand).stroke();
+      doc.restore();
+    }
+    block("B", Math.max(14, 21 * f), "Und so ging's besser:", FARBE.text, {}, 8 * f);
+    block("R", Math.max(14, 21 * f), k.besser.zeile, FARBE.text, { lineGap: 1 * f }, 2 * f);
+    if (k.besser.beispiel) block("R", Math.max(14, 21 * f), zitat(k.besser.beispiel), FARBE.text, { lineGap: 2 * f }, 3 * f);
+  }
+  if (namen) block("R", Math.max(13, 18 * f), `Gruppe ${k.gruppe}`, FARBE.grau, {}, 4 * f);
+  return cy;
+}
+
 /** Höhe einer Karte in einer Spalte der Breite w bei Schriftfaktor f. */
 function karteMessen(doc, k, w, f, namen) {
   const pad = 18 * f;
-  const innen = w - 2 * pad;
-  let h = pad;
-  doc.font("B").fontSize(34 * f);
-  h += doc.heightOfString(k.tipp, { width: innen, lineGap: 2 * f });
-  h += 10 * f;
-  doc.font("R").fontSize(28 * f);
-  h += doc.heightOfString(zitat(k.soGehts), { width: innen, lineGap: 3 * f });
-  h += 10 * f;
-  doc.font("R").fontSize(Math.max(18, 22 * f));
-  h += doc.heightOfString(k.beleg, { width: innen, lineGap: 2 * f });
-  if (namen) h += Math.max(16, 18 * f) * 1.4;
-  return h + pad;
+  return karteInhalt(doc, k, 0, pad, w - 2 * pad, f, namen, false) + pad;
 }
 
 function karteZeichnen(doc, k, x, y, w, f, farbe, namen) {
   const pad = 18 * f;
-  const innen = w - 2 * pad;
   const h = karteMessen(doc, k, w, f, namen);
   doc.save();
+  if (k.urteil === "nichtmessbar") doc.dash(8, { space: 5 });
   doc.roundedRect(x, y, w, h, 10).lineWidth(2).strokeColor(FARBE.rand).stroke();
+  doc.undash();
   doc.rect(x, y + 8, 6, h - 16).fill(farbe);
   doc.restore();
-  let cy = y + pad;
-  doc.fillColor(FARBE.text).font("B").fontSize(34 * f);
-  T(doc, k.tipp, x + pad, cy, { width: innen, lineGap: 2 * f });
-  cy = doc.y + 10 * f;
-  doc.font("R").fontSize(28 * f).fillColor(FARBE.text);
-  T(doc, zitat(k.soGehts), x + pad, cy, { width: innen, lineGap: 3 * f });
-  cy = doc.y + 10 * f;
-  doc.font("R").fontSize(Math.max(18, 22 * f)).fillColor(FARBE.grau);
-  T(doc, k.beleg, x + pad, cy, { width: innen, lineGap: 2 * f });
-  if (namen) {
-    doc.font("R").fontSize(Math.max(16, 18 * f)).fillColor(FARBE.grau);
-    T(doc, `Gruppe ${k.gruppe}`, x + pad, doc.y + 4 * f, { width: innen });
-  }
+  karteInhalt(doc, k, x + pad, y + pad, w - 2 * pad, f, namen, true);
   return h;
 }
 
@@ -139,18 +157,31 @@ export function zeichnePoster(doc, daten) {
   const spW = (breite - 2 * gap) / 3;
   const kopfH = 64;
   const kartenTop = y + kopfH + mm(6);
-  const verfuegbar = A2.h - fussH - mm(12) - kartenTop;
   const kGap = mm(6);
+  const fy = A2.h - fussH - mm(6);
 
   const proSpalte = SPALTEN.map((s) => daten.karten.filter((k) => k.urteil === s.key));
-  // Schriftfaktor: so gross wie möglich, bis alle Karten der höchsten Spalte Platz haben.
+  // Band «nicht messbar»: Karten nebeneinander (je drei pro Reihe), etwas kleiner als in den Spalten.
+  const band = daten.karten.filter((k) => k.urteil === "nichtmessbar");
+  const bandTitelH = 30 + mm(4);
+  const bandF = (ff) => Math.min(ff, 0.8);
+  const bandHoehe = (ff) => {
+    if (!band.length) return 0;
+    let h = mm(5) + bandTitelH;
+    for (let i = 0; i < band.length; i += 3) {
+      h += Math.max(...band.slice(i, i + 3).map((k) => karteMessen(doc, k, spW, bandF(ff), daten.namen))) + kGap;
+    }
+    return h + mm(2);
+  };
+  // Schriftfaktor: so gross wie möglich, bis alle Karten der höchsten Spalte und das Band Platz haben.
   let f = 1;
   const hoehe = (ff) =>
     Math.max(
       0,
       ...proSpalte.map((ks) => ks.reduce((s, k) => s + karteMessen(doc, k, spW, ff, daten.namen) + kGap, 0)),
-    );
-  while (f > 0.6 && hoehe(f) > verfuegbar) f -= 0.025;
+    ) + bandHoehe(ff);
+  const verfuegbar = fy - mm(6) - kartenTop;
+  while (f > 0.4 && hoehe(f) > verfuegbar) f -= 0.025;
 
   SPALTEN.forEach((s, i) => {
     const x = rand + i * (spW + gap);
@@ -169,7 +200,31 @@ export function zeichnePoster(doc, daten) {
     }
   });
 
-  const fy = A2.h - fussH - mm(6);
+  if (band.length) {
+    const bh = bandHoehe(f);
+    let by = fy - mm(4) - bh;
+    doc.save();
+    doc.moveTo(rand, by).lineTo(A2.w - rand, by).dash(10, { space: 6 }).lineWidth(2.5).strokeColor(FARBE.nichtmessbar).stroke();
+    doc.restore();
+    by += mm(5);
+    const titel = "Nicht messbar: ";
+    doc.font("B").fontSize(26);
+    const tw = doc.widthOfString(titel);
+    doc.fillColor(FARBE.nichtmessbar);
+    T(doc, titel, rand, by, { lineBreak: false });
+    doc.font("R").fontSize(einzeilig(doc, "R", BAND_TEXT, breite - tw, 26, 14)).fillColor(FARBE.grau);
+    T(doc, BAND_TEXT, rand + tw, by + 2, { lineBreak: false });
+    by += bandTitelH;
+    for (let i = 0; i < band.length; i += 3) {
+      const reihe = band.slice(i, i + 3);
+      let rh = 0;
+      reihe.forEach((k, j) => {
+        rh = Math.max(rh, karteZeichnen(doc, k, rand + j * (spW + gap), by, spW, bandF(f), FARBE.nichtmessbar, daten.namen));
+      });
+      by += rh + kGap;
+    }
+  }
+
   doc.save();
   doc.moveTo(rand, fy).lineTo(A2.w - rand, fy).lineWidth(3).strokeColor(FARBE.text).stroke();
   doc.restore();
@@ -227,7 +282,7 @@ export async function posterPdf(daten, art = "a2") {
 export async function kartenPdf(daten, format = "A5") {
   const doc = neuesDokument(format);
   const g = format === "A4" ? 1.41 : 1; // A4 ist um √2 grösser
-  const karten = SPALTEN.flatMap((s) => daten.karten.filter((k) => k.urteil === s.key));
+  const karten = ALLE.flatMap((s) => daten.karten.filter((k) => k.urteil === s.key));
   if (karten.length === 0) {
     doc.addPage();
     doc.font("R").fontSize(20).fillColor(FARBE.grau).text("Noch keine Karten.", mm(20), mm(30));
@@ -239,7 +294,7 @@ export async function kartenPdf(daten, format = "A5") {
     const H = doc.page.height;
     const rand = mm(14) * g;
     const breite = W - 2 * rand;
-    const spalte = SPALTEN.find((s) => s.key === k.urteil);
+    const spalte = ALLE.find((s) => s.key === k.urteil);
     doc.save();
     doc.rect(0, 0, W, mm(26) * g).fill(FARBE[k.urteil]);
     doc.restore();
@@ -257,7 +312,10 @@ export async function kartenPdf(daten, format = "A5") {
       };
       if (zeichnen) doc.fillColor(FARBE.text);
       schritt("B", 34, k.tipp, { lineGap: 2 });
-      y += mm(8) * g;
+      y += mm(2) * g;
+      if (zeichnen) doc.fillColor(FARBE[k.urteil] ?? FARBE.grau);
+      schritt("B", 20, urteilMitAufgabe(k.urteil, k.bei), { lineGap: 1 });
+      y += mm(7) * g;
       if (zeichnen) doc.fillColor(FARBE.grau);
       schritt("B", 14, "SO GEHT'S", { characterSpacing: 1 });
       y += 4;
@@ -269,6 +327,23 @@ export async function kartenPdf(daten, format = "A5") {
       y += 4;
       if (zeichnen) doc.fillColor(FARBE.text);
       schritt("R", 18, k.beleg, { lineGap: 2 });
+      if (k.besser) {
+        y += mm(8) * g;
+        if (zeichnen) doc.fillColor(FARBE.grau);
+        schritt("B", 14, "UND SO GING'S BESSER", { characterSpacing: 1 });
+        y += 4;
+        if (zeichnen) doc.fillColor(FARBE.text);
+        schritt("R", 18, k.besser.zeile, { lineGap: 2 });
+        if (k.besser.beispiel) {
+          y += 3;
+          schritt("R", 18, zitat(k.besser.beispiel), { lineGap: 2 });
+        }
+      }
+      if (k.urteil === "nichtmessbar") {
+        y += mm(6) * g;
+        if (zeichnen) doc.fillColor(FARBE.grau);
+        schritt("R", 13, BAND_TEXT, { lineGap: 1 });
+      }
       if (daten.namen) {
         y += mm(4) * g;
         if (zeichnen) doc.fillColor(FARBE.grau);
@@ -277,7 +352,7 @@ export async function kartenPdf(daten, format = "A5") {
       return y;
     };
     let f = 1;
-    while (f > 0.6 && inhalt(f, false) > fussY - mm(4) * g) f -= 0.025;
+    while (f > 0.5 && inhalt(f, false) > fussY - mm(4) * g) f -= 0.025;
     inhalt(f, true);
     doc.save();
     doc.moveTo(rand, fussY).lineTo(W - rand, fussY).lineWidth(1).strokeColor(FARBE.rand).stroke();

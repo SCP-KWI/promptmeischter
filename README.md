@@ -1,6 +1,6 @@
 # Promptmeischter – Prompt-Tipps fair testen
 
-Eine App für Lektion 11 der Reihe «Künstliche Intelligenz» (KWI, 5. Klasse): Prompt Engineering als Experiment. Im Internet kursieren viele Prompt-Tipps («Du bist ein Experte …», «Ich gebe dir 200 Franken», «Denk Schritt für Schritt», «bitte»). Die SuS finden heraus, welche bei einem heutigen Modell wirklich helfen, und zwar fair: **gleiche Aufgabe, nur eine Änderung, mehrmals, blind bewerten.** Am Ende entsteht ein Poster «So schreiben Sie gute KI-Prompts» mit den Spalten **Hilft · Egal · Schadet**.
+Eine App für Lektion 11 der Reihe «Künstliche Intelligenz» (KWI, 5. Klasse): Prompt Engineering als Experiment. Im Internet kursieren viele Prompt-Tipps («Du bist ein Experte …», «Ich gebe dir 200 Franken», «Denk Schritt für Schritt», «bitte»). Die SuS finden heraus, welche bei einem heutigen Modell wirklich helfen, und zwar fair: **gleiche Aufgabe, nur eine Änderung, mehrmals, blind bewerten.** In Runde 2 schlagen die Gruppen ihren eigenen Grundprompt mit Kontext und einem Beispiel. Am Ende entsteht ein Poster «So schreiben Sie gute KI-Prompts» mit den Spalten **Hilft · Egal · Schadet** und einem Band **«nicht messbar»** für Tests mit Decke.
 
 - Live: https://promptmeischter.schaffner.xyz · Lehrperson: https://promptmeischter.schaffner.xyz/lehrer
 - Inbetriebnahme: [docs/CHECKLISTE.md](docs/CHECKLISTE.md)
@@ -13,15 +13,18 @@ Eine App für Lektion 11 der Reihe «Künstliche Intelligenz» (KWI, 5. Klasse):
 | Phase | SuS | Lehrperson |
 |---|---|---|
 | **1 Zufall** | Zu zweit: ein Prompt (eigener oder Vorschlag) geht 3× als neues Gespräch ans Modell, die Antworten stehen nebeneinander. | Sieht alle Durchgänge, legt einen auf den Beamer. |
-| **2 Experiment** | Gruppe gründen (Fantasiename). Gerät «Bauen» schreibt Grundprompt und Variante mit Tipp (Diff und Warnung, wenn mehr als der Tipp geändert wurde) und startet: je N× ohne und mit Tipp. Gerät «Bewerten» sieht die 2N Antworten gemischt und nur nummeriert und bewertet sie mit 0–3 Punkten pro Kriterium. Danach sehen beide das Ergebnis: Mittelwerte, Streudiagramm, aufgedeckte Antworten, ein vorsichtiger Vorschlag fürs Urteil. | Teilt Tipps und Aufgaben zu (von Hand oder zufällig), stellt N (2–5) und das Modell ein, sieht live den Stand, liest alles, sperrt Gruppen, verbindet kleine Gruppen über Kreuz. |
-| **3 Karten** | Karte: Tipp, Urteil (Hilft/Egal/Schadet), «Unser Beleg» (vorausgefüllt aus den Zahlen), «So geht's» (Beispiel-Prompt, 150 Zeichen). | Sieht die Karten. |
-| **4 Poster** | Schauen auf den Beamer. | Beamer-Ansicht «Poster», verschiebt Karten nach der Diskussion, lädt PDFs herunter (A2, 2 × A3, Karten A5/A4). |
+| **2 Runde 1** | Gruppe gründen (Fantasiename). Gerät «Bauen» schreibt Grundprompt (Knopf «Alltags-Prompt einfügen»: kurz, mit Lücken) und Variante mit Tipp (Diff und Warnung, wenn mehr als der Tipp geändert wurde) und startet: je N× ohne und mit Tipp. Gerät «Bewerten» sieht die 2N Antworten gemischt und nur nummeriert und bewertet sie mit 0–3 Punkten pro Kriterium. Danach sehen beide das Ergebnis: Mittelwerte, Streudiagramm, aufgedeckte Antworten, ein vorsichtiger Vorschlag fürs Urteil, bei Decke der Hinweis «nicht messbar». | Teilt Tipps und Aufgaben zu (von Hand oder zufällig), stellt N (2–5) und das Modell ein, sieht live den Stand, liest alles, sperrt Gruppen, verbindet kleine Gruppen über Kreuz. |
+| **3 Runde 2** | «Schlagen Sie Ihren Grundprompt»: Rollen tauschen. Das Gerät «Bewerten» verbessert den (festen) Grundprompt aus Runde 1 frei mit Kontext und Beispiel (Mini-Beispiele pro Aufgabe, Diff). Beide Prompts laufen je N× neu, das Gerät «Bauen» bewertet blind. Ergebnis: «Haben Sie Ihren Grundprompt geschlagen?». Zählt nicht zum Tipp-Urteil. | Schaltet die Phase ein (oder mit «Runde 2 verwenden» ganz aus), sieht Runde 2 in der Gruppentabelle. |
+| **4 Karten** | Karte: Tipp, Urteil mit Aufgabe («egal bei der E-Mail»; Hilft/Egal/Schadet/Nicht messbar), «Unser Beleg» (vorausgefüllt aus den Zahlen), «So geht's» (Beispiel-Prompt, 150 Zeichen), «Und so ging's besser» (Zahlen aus Runde 2 und ein Stück aus dem verbesserten Prompt, 150 Zeichen). | Sieht die Karten. |
+| **5 Poster** | Schauen auf den Beamer. | Beamer-Ansicht «Poster», verschiebt Karten nach der Diskussion, lädt PDFs herunter (A2, 2 × A3, Karten A5/A4). |
 
 **Blind bewerten:** Die Bewertungsansicht enthält nur Platznummer, Text und automatische Hinweise (Wortzahl, Zeilen, Quiz-Format), keine Variante, keinen Prompt, keine Zeit, keine ID. Die Plätze sind pro Start zufällig gemischt (kryptografischer Zufall). Während die Antworten kommen, gibt es noch keine Texte (die Ankunftsreihenfolge könnte etwas verraten). Das Bau-Gerät sieht die Antworten erst nach der Bewertung. Bei der Rechenaufgabe erscheint der Hinweis «richtiges Ergebnis kommt vor» erst nach der Bewertung, und die Bewertenden können danach eine Bewertung korrigieren (sichtbar markiert).
 
 **Gruppen von 2 bis 5 Personen, 4 bis 8 Gruppen:** Bei 3–5 Personen hat die Gruppe zwei Geräte (Bauen, Bewerten). Bei 2 Personen (ein Gerät) verbindet die Lehrperson die Gruppe über Kreuz mit einer anderen (ein Klick: «Kleine Gruppen über Kreuz verbinden»); jede bewertet dann die Antworten der anderen. Notfalls «selbst (nicht blind)». Bei mehr Gruppen als Tipps (8 Gruppen, 7 Tipps) kommt ein Tipp zweimal vor, mit einer anderen Aufgabe.
 
-**Zweiter Durchgang** (auf `/lehrer` freigeben): Rollen tauschen, neuer Grundprompt, gleicher Tipp. **Mehr Durchläufe:** dieselben Prompts nochmals N× dazu; die Bewertenden bewerten nur die neuen, das Ergebnis bleibt bis dahin zu.
+**Mehr Durchläufe** (Runde 1): dieselben Prompts nochmals N× dazu; die Bewertenden bewerten nur die neuen, das Ergebnis bleibt bis dahin zu. Den «zweiten Durchgang» von Version 1.0 (gleicher Tipp, neuer Grundprompt) gibt es nicht mehr; Runde 2 ersetzt ihn.
+
+**Blind in Runde 2:** Gleiche Regeln wie in Runde 1 (frische Antworten, gemischt, keine Texte vor der Bewertung beim Bau-Gerät). Aber Paar 1 hat die aufgedeckten Antworten des Grundprompts aus Runde 1 gesehen und kann deren Stil wiedererkennen. Die Anleitung spricht das offen an.
 
 ## Aufbau («api tier», wie Wächter und Mänschlich)
 
@@ -54,18 +57,18 @@ Bewusst knapp und ohne Vorgaben zu Länge, Stil, Rolle oder Gründlichkeit, dami
 ### Tipps und Aufgaben (Konfiguration)
 
 - [config/tipps.json](config/tipps.json): die 7 Tipps mit Erklärung, Beispielsatz, Art der erlaubten Änderung (`einfuegen`, `ergaenzen`, `umformulieren`, `ki`) und passenden Aufgaben.
-- [config/aufgaben.json](config/aufgaben.json): die 5 Aufgaben (Rechen-Textaufgabe, E-Mail ans Sekretariat, Erklärung für 12-Jährige, Vierzeiler AABB, Quiz mit 5 Fragen) mit Ziel, Kriterien (0–3 Punkte mit Beschreibung jeder Stufe), automatischen Prüfungen und je 2–3 Varianten. Die Lösungen der Rechenaufgaben sehen die SuS erst nach der Bewertung.
+- [config/aufgaben.json](config/aufgaben.json): die 5 Aufgaben (Rechen-Textaufgabe, E-Mail ans Sekretariat, Erklärung für 12-Jährige, Vierzeiler AABB, Quiz mit 5 Fragen) mit Ziel, «bei …» für die Karte, Kriterien (0–3 Punkte mit Beschreibung jeder Stufe), automatischen Prüfungen, Mini-Beispielen für Runde 2 (`besser.kontext`, `besser.beispiel`) und je 2–3 Varianten. Jede Variante hat einen kurzen **Alltags-Prompt** (`alltag`) mit Lücken, damit Tipps überhaupt etwas zeigen können (sonst gibt es eine Decke). Die Lösungen der Rechenaufgaben sehen die SuS erst nach der Bewertung.
 - [config/zufall.json](config/zufall.json): Vorschläge für Aufgabe 1.
 
 Die Dateien werden beim Start geprüft. Im Container liegen sie als Volume (`./config`), Änderungen gelten nach `docker compose restart`.
 
 ### Änderungsanzeige und Warnung ([public/js/diff.js](public/js/diff.js))
 
-Wort-Diff (grün eingefügt, rot gestrichen). Die Warnung «mehr als der Tipp geändert» hängt von der Art des Tipps ab: Bei `einfuegen` (Rolle, Belohnung, Schritt für Schritt) darf nichts vom Grundprompt geändert werden. Bei `ergaenzen` (Kontext, Beispiel) höchstens 10 %. Bei `umformulieren` (Höflichkeit) bis 40 %, aber keine neuen Zahlen. Bei `ki` gibt es keine Warnung. Die Warnung blockiert nicht, sie steht aber auf `/lehrer`.
+Wort-Diff (grün eingefügt, rot gestrichen). Die Warnung «mehr als der Tipp geändert» hängt von der Art des Tipps ab: Bei `einfuegen` (Rolle, Belohnung, Schritt für Schritt) darf nichts vom Grundprompt geändert werden. Bei `ergaenzen` (Kontext, Beispiel) höchstens 10 %. Bei `umformulieren` (Höflichkeit) bis 40 %, aber keine neuen Zahlen. Bei `ki` gibt es keine Warnung. In Runde 2 (`besser`) ist freies Umschreiben erlaubt; nur ein unveränderter Prompt startet nicht. Die Warnung blockiert nicht, sie steht aber auf `/lehrer`.
 
 ### Vorschlag fürs Urteil ([public/js/statistik.js](public/js/statistik.js))
 
-Punktzahl pro Antwort = Mittel der Kriterien (0–3). Ist der Unterschied der Mittelwerte kleiner als 0.5 Punkte oder nicht grösser als die mittlere Spannweite der beiden Varianten, schlägt die App «eher egal» vor, sonst «hilft eher» oder «schadet eher». Immer mit dem Satz «Mit nur N Durchläufen pro Variante ist das unsicher.» Die Gruppe entscheidet.
+Punktzahl pro Antwort = Mittel der Kriterien (0–3). Ist der Unterschied der Mittelwerte kleiner als 0.5 Punkte oder nicht grösser als die mittlere Spannweite der beiden Varianten, schlägt die App «eher egal» vor, sonst «hilft eher» oder «schadet eher». Ist bei einem einzelnen Kriterium der Unterschied mindestens 1 Punkt und grösser als dessen Streuung, heisst es «hilft eher bei …». **Decke:** Bleibt es bei «egal» und haben beide Varianten im Mittel mindestens 2.7 (oder höchstens 0.3) Punkte, schlägt die App «nicht messbar» vor. Immer mit dem Satz «Mit nur N Durchläufen pro Variante ist das unsicher.» Die Gruppe entscheidet.
 
 ### Poster und Druck ([server/pdf.js](server/pdf.js))
 
@@ -126,11 +129,13 @@ Nach Änderungen: `docker compose up -d --force-recreate` (ein `restart` liest d
 | Posten | Aufrufe | Sonnet (USD) | Haiku (USD) |
 |---|---|---|---|
 | Zufall: 12 Paare × 3, jedes Paar 2 Durchgänge | 72 | 0.15 | 0.01 |
-| Experiment: 6 Gruppen × 2 × 3 Durchläufe | 36 | 0.20 | 0.01 |
+| Runde 1: 6 Gruppen × 2 × 3 Durchläufe | 36 | 0.20 | 0.01 |
 | … mit 5 statt 3 Durchläufen | 60 | 0.33 | 0.02 |
-| Zweiter Durchgang (alle Gruppen, 5 Durchläufe) | 60 | 0.33 | 0.02 |
+| Runde 2: 6 Gruppen × 2 × 3 Durchläufe | 36 | 0.20 | 0.01 |
+| … mit 5 statt 3 Durchläufen | 60 | 0.33 | 0.02 |
 | «KI schreibt den Prompt»: 3 Vorschläge | 3 | 0.01 | 0.00 |
-| **Total, grosszügig** (5 Durchläufe, zweiter Durchgang) | ≈ 200 | **≈ 0.85** | **≈ 0.05** |
+| **Total mit 3 Durchläufen** (Zufall, Runde 1, Runde 2) | ≈ 150 | **≈ 0.55** | **≈ 0.03** |
+| **Total, grosszügig** (5 Durchläufe in beiden Runden) | ≈ 200 | **≈ 0.85** | **≈ 0.05** |
 
 Ein Ausgabenlimit von **10 USD pro Monat** im Workspace `promptmeischter` reicht für viele Klassen. Die Kosten jeder Sitzung stehen auf `/lehrer`.
 
@@ -152,7 +157,7 @@ Anders als bei Mänschlich gibt sich hier keine KI als Mensch aus; es gibt auch 
 ## Tests
 
 ```bash
-npm test                                         # Einheiten, API, Filter (ohne API), 29 Tests
+npm test                                         # Einheiten, API, Filter, Datenbank-Erweiterung (ohne API), 33 Tests
 npm run test:simulation                          # ganze Klassen in 4 Szenarien über HTTP (ohne API)
 node --env-file=.env test/vorab.mjs              # Vorab-Experiment: Tipp × Aufgabe, je 10 + 10, beide Modelle
 node --env-file=.env test/vorab.mjs --ohne-rahmen --nur kontext-erklaerung,beispiel-quiz
@@ -166,7 +171,7 @@ npm run lokal     # lokale Version auf http://localhost:3100 (Codes in .env.loka
 npm run klasse    # 5 simulierte Gruppen mit je zwei Geräten
 ```
 
-Auf `/lehrer` eine Sitzung eröffnen und die Phasen durchklicken. Die simulierten Gruppen gründen sich, starten nach der Zuteilung, bewerten blind und speichern in der Phase «Karten» ihre Karte. Sie selbst spielen in einem zweiten Browserfenster eine Gruppe. `.env.lokal` und `data/lokal.db` sind nicht im Repo.
+Auf `/lehrer` eine Sitzung eröffnen und die Phasen durchklicken. Die simulierten Gruppen gründen sich, starten nach der Zuteilung, bewerten blind, spielen in der Phase «Runde 2» die zweite Runde mit getauschten Rollen und speichern in der Phase «Karten» ihre Karte. Sie selbst spielen in einem zweiten Browserfenster eine Gruppe. `.env.lokal` und `data/lokal.db` sind nicht im Repo.
 
 Ergebnisse landen in `test/ergebnisse-*.json` (nicht im Repo), die Zusammenfassung steht in [docs/TESTERGEBNISSE.md](docs/TESTERGEBNISSE.md).
 

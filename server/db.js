@@ -23,10 +23,11 @@ db.exec(`
     klasse TEXT NOT NULL,
     erstellt INTEGER NOT NULL,
     loeschen_ab INTEGER NOT NULL,
-    phase TEXT NOT NULL,               -- zufall | experiment | karten | poster | beendet
+    phase TEXT NOT NULL,               -- zufall | experiment | runde2 | karten | poster | beendet
     modell TEXT NOT NULL,              -- sonnet | haiku
     durchlaeufe INTEGER NOT NULL,      -- N pro Variante
-    zweiter INTEGER NOT NULL DEFAULT 0,       -- zweiter Durchgang freigegeben
+    zweiter INTEGER NOT NULL DEFAULT 0,       -- alt (Version 1.0), nicht mehr verwendet
+    runde2 INTEGER NOT NULL DEFAULT 1,        -- Runde 2 «Schlagen Sie Ihren Grundprompt» verwenden
     namen_poster INTEGER NOT NULL DEFAULT 0,  -- Gruppennamen auf dem Poster
     beamer_zufall TEXT,                -- Zufall-Durchgang auf dem Beamer
     kosten REAL NOT NULL DEFAULT 0,    -- USD
@@ -56,6 +57,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     gruppe_id TEXT NOT NULL REFERENCES gruppen(id) ON DELETE CASCADE,
     nr INTEGER NOT NULL,
+    art TEXT NOT NULL DEFAULT 'tipp',  -- tipp (Runde 1) | besser (Runde 2: Grundprompt schlagen)
     bau_rolle TEXT NOT NULL,           -- bauen | bewerten: welches Gerät baut
     tipp TEXT,
     aufgabe TEXT,
@@ -65,6 +67,7 @@ db.exec(`
     grundprompt TEXT NOT NULL DEFAULT '',
     variante TEXT NOT NULL DEFAULT '',
     ki TEXT NOT NULL DEFAULT '[]',     -- Vorschläge «KI verbessern lassen»
+    mittel TEXT NOT NULL DEFAULT '[]', -- Runde 2: verwendet kontext | beispiel | anderes
     warnung TEXT,                      -- JSON der Änderungsprüfung beim Start
     status TEXT NOT NULL,              -- bauen | laeuft | bewerten | fertig
     starts INTEGER NOT NULL DEFAULT 0,
@@ -114,15 +117,26 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS karten (
     gruppe_id TEXT PRIMARY KEY REFERENCES gruppen(id) ON DELETE CASCADE,
     sitzung_id TEXT NOT NULL REFERENCES sitzungen(id) ON DELETE CASCADE,
-    urteil TEXT NOT NULL,              -- hilft | egal | schadet
+    urteil TEXT NOT NULL,              -- hilft | egal | schadet | nichtmessbar
     beleg TEXT NOT NULL,
     so_gehts TEXT NOT NULL,
+    besser_beispiel TEXT NOT NULL DEFAULT '', -- «Und so ging's besser»: Stück aus dem verbesserten Prompt
     sichtbar INTEGER NOT NULL DEFAULT 1,
     verschoben INTEGER NOT NULL DEFAULT 0, -- Lehrperson hat die Spalte geändert
     erstellt INTEGER NOT NULL,
     geaendert INTEGER NOT NULL
   );
 `);
+
+// Ältere Datenbanken (Version 1.0) bekommen die neuen Spalten beim Start.
+function ergaenzeSpalte(tabelle, spalte, definition) {
+  const da = db.prepare(`PRAGMA table_info(${tabelle})`).all().some((c) => c.name === spalte);
+  if (!da) db.exec(`ALTER TABLE ${tabelle} ADD COLUMN ${spalte} ${definition}`);
+}
+ergaenzeSpalte("sitzungen", "runde2", "INTEGER NOT NULL DEFAULT 1");
+ergaenzeSpalte("durchgaenge", "art", "TEXT NOT NULL DEFAULT 'tipp'");
+ergaenzeSpalte("durchgaenge", "mittel", "TEXT NOT NULL DEFAULT '[]'");
+ergaenzeSpalte("karten", "besser_beispiel", "TEXT NOT NULL DEFAULT ''");
 
 const q = (sql) => db.prepare(sql);
 
@@ -133,7 +147,7 @@ const S = {
   openSessionOfClass: q(`SELECT * FROM sitzungen WHERE klasse = ? AND phase <> 'beendet' ORDER BY erstellt DESC LIMIT 1`),
   sessions: q(`SELECT * FROM sitzungen ORDER BY erstellt DESC`),
   setPhase: q(`UPDATE sitzungen SET phase = ? WHERE id = ?`),
-  setSettings: q(`UPDATE sitzungen SET modell = ?, durchlaeufe = ?, zweiter = ?, namen_poster = ? WHERE id = ?`),
+  setSettings: q(`UPDATE sitzungen SET modell = ?, durchlaeufe = ?, runde2 = ?, namen_poster = ? WHERE id = ?`),
   setBeamerZufall: q(`UPDATE sitzungen SET beamer_zufall = ? WHERE id = ?`),
   addCost: q(`UPDATE sitzungen SET kosten = kosten + ?, aufrufe = aufrufe + 1, in_tok = in_tok + ?, out_tok = out_tok + ? WHERE id = ?`),
   deleteSession: q(`DELETE FROM sitzungen WHERE id = ?`),
@@ -153,11 +167,12 @@ const S = {
   releaseBauen: q(`UPDATE gruppen SET key_bauen = NULL WHERE id = ?`),
   releaseBewerten: q(`UPDATE gruppen SET key_bewerten = NULL WHERE id = ?`),
 
-  insertRound: q(`INSERT INTO durchgaenge (id, gruppe_id, nr, bau_rolle, status, erstellt) VALUES (?, ?, ?, ?, 'bauen', ?)`),
+  insertRound: q(`INSERT INTO durchgaenge (id, gruppe_id, nr, art, bau_rolle, grundprompt, status, erstellt) VALUES (?, ?, ?, ?, ?, ?, 'bauen', ?)`),
   round: q(`SELECT * FROM durchgaenge WHERE id = ?`),
   roundsOfGroup: q(`SELECT * FROM durchgaenge WHERE gruppe_id = ? ORDER BY nr`),
   setDraft: q(`UPDATE durchgaenge SET grundprompt = ?, variante = ? WHERE id = ? AND status = 'bauen'`),
   setKi: q(`UPDATE durchgaenge SET ki = ? WHERE id = ?`),
+  setMittel: q(`UPDATE durchgaenge SET mittel = ? WHERE id = ? AND status = 'bauen'`),
   startRound: q(`UPDATE durchgaenge SET status = 'laeuft', tipp = ?, aufgabe = ?, aufgabe_variante = ?, modell = ?, n = ?,
                  warnung = ?, starts = starts + 1, gestartet = coalesce(gestartet, ?) WHERE id = ?`),
   moreRound: q(`UPDATE durchgaenge SET status = 'laeuft', starts = starts + 1 WHERE id = ?`),
@@ -185,13 +200,14 @@ const S = {
                    ON CONFLICT (antwort_id) DO UPDATE SET punkte = excluded.punkte, geaendert = excluded.geaendert`),
   setCorrection: q(`UPDATE bewertungen SET korrektur = ?, geaendert = ? WHERE antwort_id = ?`),
 
-  upsertCard: q(`INSERT INTO karten (gruppe_id, sitzung_id, urteil, beleg, so_gehts, erstellt, geaendert) VALUES (?, ?, ?, ?, ?, ?, ?)
+  upsertCard: q(`INSERT INTO karten (gruppe_id, sitzung_id, urteil, beleg, so_gehts, besser_beispiel, erstellt, geaendert)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (gruppe_id) DO UPDATE SET urteil = excluded.urteil, beleg = excluded.beleg,
-                 so_gehts = excluded.so_gehts, geaendert = excluded.geaendert, verschoben = 0`),
+                 so_gehts = excluded.so_gehts, besser_beispiel = excluded.besser_beispiel, geaendert = excluded.geaendert, verschoben = 0`),
   card: q(`SELECT * FROM karten WHERE gruppe_id = ?`),
-  cardsOfSession: q(`SELECT k.*, g.name AS gruppe_name, g.tipp AS tipp FROM karten k JOIN gruppen g ON g.id = k.gruppe_id
+  cardsOfSession: q(`SELECT k.*, g.name AS gruppe_name, g.tipp AS tipp, g.aufgabe AS aufgabe FROM karten k JOIN gruppen g ON g.id = k.gruppe_id
                      WHERE k.sitzung_id = ? ORDER BY g.erstellt`),
-  teacherCard: q(`UPDATE karten SET urteil = ?, beleg = ?, so_gehts = ?, sichtbar = ?, verschoben = ?, geaendert = ? WHERE gruppe_id = ?`),
+  teacherCard: q(`UPDATE karten SET urteil = ?, beleg = ?, so_gehts = ?, besser_beispiel = ?, sichtbar = ?, verschoben = ?, geaendert = ? WHERE gruppe_id = ?`),
 };
 
 export const store = {
@@ -204,7 +220,7 @@ export const store = {
   openSessionOfClass: (klasse) => S.openSessionOfClass.get(klasse),
   sessions: () => S.sessions.all(),
   setPhase: (id, phase) => S.setPhase.run(phase, id),
-  setSettings: (id, { modell, n, zweiter, namenPoster }) => S.setSettings.run(modell, n, zweiter ? 1 : 0, namenPoster ? 1 : 0, id),
+  setSettings: (id, { modell, n, runde2, namenPoster }) => S.setSettings.run(modell, n, runde2 ? 1 : 0, namenPoster ? 1 : 0, id),
   setBeamerZufall: (id, zid) => S.setBeamerZufall.run(zid, id),
   addCost: (id, kosten, inTok, outTok) => S.addCost.run(kosten, inTok, outTok, id),
   deleteSession: (id) => S.deleteSession.run(id),
@@ -226,8 +242,8 @@ export const store = {
   claimRole: (id, rolle, key) => (rolle === "bauen" ? S.claimBauen : S.claimBewerten).run(key, id).changes === 1,
   releaseRole: (id, rolle) => (rolle === "bauen" ? S.releaseBauen : S.releaseBewerten).run(id),
 
-  createRound(id, groupId, nr, bauRolle) {
-    S.insertRound.run(id, groupId, nr, bauRolle, Date.now());
+  createRound(id, groupId, nr, bauRolle, art = "tipp", grundprompt = "") {
+    S.insertRound.run(id, groupId, nr, art, bauRolle, grundprompt, Date.now());
     return S.round.get(id);
   },
   round: (id) => S.round.get(id),
@@ -236,6 +252,7 @@ export const store = {
   runningRounds: () => S.runningRounds.all().map((r) => r.id),
   setDraft: (id, grund, variante) => S.setDraft.run(grund, variante, id).changes === 1,
   setKi: (id, list) => S.setKi.run(JSON.stringify(list), id),
+  setMittel: (id, list) => S.setMittel.run(JSON.stringify(list), id),
   startRound: (id, { tipp, aufgabe, variante, modell, n, warnung }) =>
     S.startRound.run(tipp, aufgabe, variante, modell, n, JSON.stringify(warnung ?? null), Date.now(), id),
   moreRound: (id) => S.moreRound.run(id),
@@ -264,14 +281,14 @@ export const store = {
   rate: (answerId, punkte) => S.upsertRating.run(answerId, JSON.stringify(punkte), Date.now(), Date.now()),
   correct: (answerId, punkte) => S.setCorrection.run(punkte ? JSON.stringify(punkte) : null, Date.now(), answerId),
 
-  saveCard(groupId, sessionId, { urteil, beleg, soGehts }) {
+  saveCard(groupId, sessionId, { urteil, beleg, soGehts, besserBeispiel = "" }) {
     const now = Date.now();
-    S.upsertCard.run(groupId, sessionId, urteil, beleg, soGehts, now, now);
+    S.upsertCard.run(groupId, sessionId, urteil, beleg, soGehts, besserBeispiel, now, now);
   },
   card: (gid) => S.card.get(gid),
   cardsOfSession: (sid) => S.cardsOfSession.all(sid),
-  teacherCard: (gid, { urteil, beleg, soGehts, sichtbar, verschoben }) =>
-    S.teacherCard.run(urteil, beleg, soGehts, sichtbar ? 1 : 0, verschoben ? 1 : 0, Date.now(), gid),
+  teacherCard: (gid, { urteil, beleg, soGehts, besserBeispiel, sichtbar, verschoben }) =>
+    S.teacherCard.run(urteil, beleg, soGehts, besserBeispiel ?? "", sichtbar ? 1 : 0, verschoben ? 1 : 0, Date.now(), gid),
 
   /** Mehrere Schreibvorgänge zusammen (eine Transaktion). */
   tx(fn) {

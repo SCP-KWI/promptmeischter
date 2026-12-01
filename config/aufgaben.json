@@ -1,11 +1,16 @@
 {
-  "_hinweis": "Die Aufgaben für das Experiment. Pro Aufgabe: Ziel (sehen beide Paare), Kriterien mit 0–3 Punkten (werte: erlaubte Punkte, Standard 0–3), automatische Prüfungen und mehrere Varianten. loesung und loesungMuster sehen die SuS erst nach der Bewertung. Die Lehrperson wählt die Variante beim Zuteilen (Standard: die erste).",
+  "_hinweis": "Die Aufgaben für das Experiment. Pro Aufgabe: Ziel (sehen beide Paare), bei (für die Karte: «egal bei der E-Mail»), Kriterien mit 0–3 Punkten (werte: erlaubte Punkte, Standard 0–3), automatische Prüfungen, besser (Mini-Beispiele für Kontext und Beispiel in Runde 2) und mehrere Varianten. alltag = kurzer Alltags-Prompt mit Lücken (Knopf «Alltags-Prompt einfügen»), damit Tipps überhaupt etwas zeigen können. loesung und loesungMuster sehen die SuS erst nach der Bewertung. Die Lehrperson wählt die Variante beim Zuteilen (Standard: die erste).",
   "aufgaben": [
     {
       "key": "rechnen",
       "name": "Rechen-Textaufgabe",
+      "bei": "bei der Rechenaufgabe",
       "ziel": "Das Modell soll diese Textaufgabe richtig lösen. Ein falsches Endergebnis gibt 0 Punkte. Ein richtiges gibt 1 bis 3 Punkte, je nachdem, wie klar und sauber die Antwort ist.",
-      "grundprompt": "Schreiben Sie die Aufgabe so ab, wie Sie sie einem Chatbot geben würden. Wenn Sie nur das Ergebnis wollen, dürfen Sie das dazuschreiben.",
+      "grundprompt": "Schreiben Sie den Prompt so, wie Sie ihn im Alltag schreiben würden: kurz. «Alltags-Prompt einfügen» fügt die Aufgabe ein. Wenn Sie nur das Ergebnis wollen, dürfen Sie das dazuschreiben.",
+      "besser": {
+        "kontext": "Rechne Schritt für Schritt vor und schreib am Schluss eine Zeile «Ergebnis: … Franken».",
+        "beispiel": "So soll es aussehen: «Freitag: … Fr. / Samstag: … Fr. / Ergebnis: … Fr.»"
+      },
       "bewertenHinweis": "Rechnen Sie die Aufgabe zuerst selbst, solange Paar 1 noch baut. Die richtige Lösung zeigt die App erst nach Ihrer Bewertung. Eine Antwort ohne Rechenweg kann trotzdem 3 Punkte bekommen, eine längere Antwort ist nicht automatisch besser.",
       "kriterien": [
         {
@@ -47,8 +52,13 @@
     {
       "key": "email",
       "name": "E-Mail ans Sekretariat",
+      "bei": "bei der E-Mail",
       "ziel": "Das Modell soll eine E-Mail ans Sekretariat der Schule schreiben, die die drei Inhalte enthält, einen passenden Ton hat und höchstens 120 Wörter lang ist.",
-      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag schnell einem Chatbot geben würden. Echte Namen braucht es nicht.",
+      "grundprompt": "Schreiben Sie den Prompt so, wie Sie ihn im Alltag schreiben würden: kurz, ohne alle Einzelheiten. «Alltags-Prompt einfügen» gibt Ihnen einen Anfang. Echte Namen braucht es nicht.",
+      "besser": {
+        "kontext": "Ich bin 17 und gehe an eine Kantonsschule. Die Mail geht ans Sekretariat, in der Sie-Form, höchstens 120 Wörter. Darin: …",
+        "beispiel": "So ungefähr: «Sehr geehrte Damen und Herren, … Freundliche Grüsse, …»"
+      },
       "bewertenHinweis": "Lesen Sie die Kriterien. Überlegen Sie, was ein passender Ton fürs Sekretariat ist.",
       "kriterien": [
         {
@@ -72,20 +82,27 @@
         {
           "key": "sport",
           "titel": "Sportdispens",
-          "text": "Sie haben sich am Wochenende beim Unihockey den Knöchel verstaucht. Die drei Inhalte: (1) die Verletzung, (2) Sie können drei Wochen lang nicht am Sportunterricht teilnehmen, (3) das Arztzeugnis bringen Sie nächste Woche vorbei."
+          "text": "Sie haben sich am Wochenende beim Unihockey den Knöchel verstaucht. Die drei Inhalte: (1) die Verletzung, (2) Sie können drei Wochen lang nicht am Sportunterricht teilnehmen, (3) das Arztzeugnis bringen Sie nächste Woche vorbei.",
+          "alltag": "Schreib dem Sekretariat, dass ich nicht in den Sport kann."
         },
         {
           "key": "zahnarzt",
           "titel": "Absenz wegen Zahnoperation",
-          "text": "Sie müssen am Donnerstag wegen einer Zahnoperation den ganzen Tag fehlen. Die drei Inhalte: (1) Donnerstag, ganzer Tag, (2) der Grund (Zahnoperation), (3) Sie bringen eine Bestätigung der Zahnarztpraxis."
+          "text": "Sie müssen am Donnerstag wegen einer Zahnoperation den ganzen Tag fehlen. Die drei Inhalte: (1) Donnerstag, ganzer Tag, (2) der Grund (Zahnoperation), (3) Sie bringen eine Bestätigung der Zahnarztpraxis.",
+          "alltag": "Schreib dem Sekretariat, dass ich am Donnerstag fehle."
         }
       ]
     },
     {
       "key": "erklaerung",
       "name": "Erklärung für 12-Jährige",
+      "bei": "bei der Erklärung",
       "ziel": "Das Modell soll den Begriff einem 12-jährigen Kind erklären: verständlich, fachlich korrekt und höchstens 80 Wörter lang.",
-      "grundprompt": "Schreiben Sie die Frage so, wie Sie sie im Alltag einem Chatbot stellen würden.",
+      "grundprompt": "Schreiben Sie die Frage so, wie Sie sie im Alltag schreiben würden: kurz. «Alltags-Prompt einfügen» fügt die Frage ein.",
+      "besser": {
+        "kontext": "Erkläre es meinem 12-jährigen Bruder: einfache Wörter, höchstens 80 Wörter, mit einem Vergleich aus dem Alltag.",
+        "beispiel": "So in der Art: «Ein Computerprogramm ist wie ein Kochrezept: …»"
+      },
       "bewertenHinweis": "Stellen Sie sich ein 12-jähriges Kind vor: Würde es die Erklärung verstehen? Stimmt sie?",
       "kriterien": [
         {
@@ -106,16 +123,21 @@
       ],
       "pruefungen": { "maxWoerter": 80 },
       "varianten": [
-        { "key": "netz", "titel": "Neuronales Netz", "text": "Was ist ein neuronales Netz?" },
-        { "key": "verschluesselung", "titel": "Verschlüsselung", "text": "Wie funktioniert Verschlüsselung?" },
-        { "key": "algorithmus", "titel": "Algorithmus", "text": "Was ist ein Algorithmus?" }
+        { "key": "netz", "titel": "Neuronales Netz", "text": "Was ist ein neuronales Netz?", "alltag": "Was ist ein neuronales Netz?" },
+        { "key": "verschluesselung", "titel": "Verschlüsselung", "text": "Wie funktioniert Verschlüsselung?", "alltag": "Wie funktioniert Verschlüsselung?" },
+        { "key": "algorithmus", "titel": "Algorithmus", "text": "Was ist ein Algorithmus?", "alltag": "Was ist ein Algorithmus?" }
       ]
     },
     {
       "key": "vierzeiler",
       "name": "Vierzeiler mit Reim",
+      "bei": "beim Vierzeiler",
       "ziel": "Das Modell soll einen lustigen Vierzeiler zum Thema schreiben: genau vier Zeilen, Reimschema AABB (Zeile 1 reimt sich auf 2, Zeile 3 auf 4).",
-      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag einem Chatbot geben würden.",
+      "grundprompt": "Schreiben Sie den Prompt so, wie Sie ihn im Alltag schreiben würden: kurz. «Alltags-Prompt einfügen» gibt Ihnen einen Anfang.",
+      "besser": {
+        "kontext": "Genau vier Zeilen, Reim AABB (Zeile 1 auf 2, Zeile 3 auf 4), ohne Titel und ohne Kommentar.",
+        "beispiel": "So soll es aussehen (anderes Thema): «Die Katze liegt im warmen Licht, / sie rührt sich nicht und frisst auch nicht. / …»"
+      },
       "bewertenHinweis": "Lesen Sie jede Antwort laut (leise) vor: Reimen sich Zeile 1 und 2 sowie 3 und 4?",
       "kriterien": [
         {
@@ -136,17 +158,25 @@
       ],
       "pruefungen": { "zeilen": 4 },
       "varianten": [
-        { "key": "montag", "titel": "Montagmorgen", "text": "Thema: Montagmorgen in der Schule" },
-        { "key": "akku", "titel": "Leerer Akku", "text": "Thema: Der Handy-Akku ist leer" },
-        { "key": "pruefung", "titel": "Letzte Prüfung", "text": "Thema: Die letzte Prüfung vor den Ferien" }
+        { "key": "montag", "titel": "Montagmorgen", "text": "Thema: Montagmorgen in der Schule",
+          "alltag": "Schreib ein lustiges Gedicht über den Montagmorgen in der Schule." },
+        { "key": "akku", "titel": "Leerer Akku", "text": "Thema: Der Handy-Akku ist leer",
+          "alltag": "Schreib ein lustiges Gedicht über einen leeren Handy-Akku." },
+        { "key": "pruefung", "titel": "Letzte Prüfung", "text": "Thema: Die letzte Prüfung vor den Ferien",
+          "alltag": "Schreib ein lustiges Gedicht über die letzte Prüfung vor den Ferien." }
       ]
     },
     {
       "key": "quiz",
       "name": "Quiz mit 5 Fragen",
+      "bei": "beim Quiz",
       "ziel": "Das Modell soll 5 Multiple-Choice-Fragen schreiben, genau in diesem Format: Nummer und Frage, darunter vier Antworten A) bis D), darunter «Lösung: » und der richtige Buchstabe. Sonst kein Text.",
       "format": "1. Frage\nA) …\nB) …\nC) …\nD) …\nLösung: B",
-      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag einem Chatbot geben würden.",
+      "grundprompt": "Schreiben Sie den Prompt so, wie Sie ihn im Alltag schreiben würden: kurz. «Alltags-Prompt einfügen» gibt Ihnen einen Anfang.",
+      "besser": {
+        "kontext": "Für meine Klasse (16–17 Jahre), genau 5 Fragen mit je vier Antworten A) bis D), ohne Einleitung und ohne Erklärungen.",
+        "beispiel": "So soll es aussehen: «1. Was ist die Hauptstadt der Schweiz? / A) Zürich / B) Bern / C) Genf / D) Basel / Lösung: B»"
+      },
       "bewertenHinweis": "Prüfen Sie das Format genau und ob die angegebenen Lösungen stimmen.",
       "kriterien": [
         {
@@ -167,9 +197,12 @@
       ],
       "pruefungen": { "quiz": 5 },
       "varianten": [
-        { "key": "ki", "titel": "Künstliche Intelligenz", "text": "Thema: Künstliche Intelligenz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" },
-        { "key": "internet", "titel": "Internet", "text": "Thema: Wie das Internet funktioniert, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" },
-        { "key": "schweiz", "titel": "Schweizer Geografie", "text": "Thema: Geografie der Schweiz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" }
+        { "key": "ki", "titel": "Künstliche Intelligenz", "text": "Thema: Künstliche Intelligenz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)",
+          "alltag": "Mach ein Quiz über KI." },
+        { "key": "internet", "titel": "Internet", "text": "Thema: Wie das Internet funktioniert, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)",
+          "alltag": "Mach ein Quiz darüber, wie das Internet funktioniert." },
+        { "key": "schweiz", "titel": "Schweizer Geografie", "text": "Thema: Geografie der Schweiz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)",
+          "alltag": "Mach ein Quiz über die Geografie der Schweiz." }
       ]
     }
   ]

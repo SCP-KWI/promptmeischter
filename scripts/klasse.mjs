@@ -3,8 +3,9 @@
 //   npm run lokal      (lokale Version, Codes in .env.lokal)
 //   npm run klasse     (5 simulierte Gruppen mit je zwei Geräten)
 // Die Gruppen gründen sich, sobald eine Sitzung offen ist, warten auf die Zuteilung, starten
-// das Experiment in der Phase «Experiment», bewerten blind und speichern in der Phase «Karten»
-// ihre Karte. Mit echtem Modell kostet ein Probelauf etwa 0.30 USD (Sonnet).
+// Runde 1 in der Phase «Runde 1», bewerten blind, spielen in der Phase «Runde 2» die zweite Runde
+// mit getauschten Rollen und speichern in der Phase «Karten» ihre Karte. Mit echtem Modell kostet
+// ein Probelauf etwa 0.50 USD (Sonnet).
 
 const BASE = process.env.BASE ?? `http://localhost:${process.env.PORT ?? 3100}`;
 const KLASSENCODE = process.env.KLASSENCODE ?? "LABOR";
@@ -58,8 +59,17 @@ async function gruppe(name) {
       const v = (await req("GET", "/api/gruppe", G(dev))).data;
       if (!v?.durchgaenge) return;
       for (const d of v.durchgaenge) {
+        if (d.art === "besser" && d.ichBaue && d.status === "bauen") {
+          await sleep(4000);
+          const b = v.aufgabe.besser ?? {};
+          const r = await req("POST", `/api/durchgang/${d.id}/start`, G(dev), {
+            variante: `${d.bauen.grundprompt} ${b.kontext ?? ""} ${b.beispiel ?? ""}`.trim(), mittel: ["kontext", "beispiel"],
+          });
+          console.log(`${name}: Runde 2 gestartet (${r.status})`);
+          continue;
+        }
         if (d.ichBaue && d.status === "bauen" && v.tipp && v.aufgabe && v.phase === "experiment") {
-          const grund = v.aufgabe.text;
+          const grund = v.aufgabe.alltag ?? v.aufgabe.text;
           let variante = `${grund} ${SATZ[v.tipp.key] ?? ""}`.trim();
           if (v.tipp.key === "hoeflichkeit") variante = `Könntest du bitte: ${grund} Vielen Dank!`;
           if (v.tipp.key === "ki") {
@@ -86,9 +96,14 @@ async function gruppe(name) {
           }
         }
       }
+      if (dev === bau && v.kannRunde2) {
+        const r = await req("POST", "/api/gruppe/runde2", G(bau));
+        if (r.status === 200) console.log(`${name}: Runde 2 begonnen (Rollen ${r.data.getauscht ? "getauscht" : "gleich"})`);
+      }
       if (dev === bau && v.kannKarte && !karte && v.phase === "karten") {
         const r = await req("POST", "/api/gruppe/karte", G(bau), {
           urteil: v.gesamt.vorschlag?.urteil ?? "egal", beleg: v.gesamt.beleg, soGehts: v.tipp.soGehts.slice(0, 150),
+          besserBeispiel: v.gesamt.runde2?.beispielVorschlag ?? "",
         });
         karte = r.status === 200;
         if (karte) console.log(`${name}: Karte gespeichert`);

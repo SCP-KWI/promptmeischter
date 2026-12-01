@@ -2,7 +2,7 @@
 // Gebraucht auf der Gruppen-Seite und bei der Lehrperson.
 
 import { el, markdown } from "./gemeinsam.js";
-import { fmt } from "./statistik.js";
+import { fmt, DECKE_TEXT } from "./statistik.js";
 import { diff } from "./diff.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -13,8 +13,15 @@ function s(tag, attrs = {}, ...kinder) {
   return n;
 }
 
+/** Bezeichnungen der beiden Varianten: Runde 1 (Tipp) oder Runde 2 (Grundprompt schlagen). */
+export const NAMEN = {
+  tipp: { o: "ohne Tipp", m: "mit Tipp", O: "Ohne Tipp", M: "Mit Tipp" },
+  besser: { o: "Grundprompt", m: "verbessert", O: "Grundprompt", M: "Verbessert" },
+};
+const namenVon = (e) => NAMEN[e?.art === "besser" ? "besser" : "tipp"];
+
 /** Streudiagramm: eine Zeile pro Variante, jeder Wert ein Punkt, Strich = Mittelwert. */
-export function streudiagramm(ohne, mit) {
+export function streudiagramm(ohne, mit, namen = NAMEN.tipp) {
   const W = 440; // schmal, damit Punkte und Beschriftung auch auf dem Handy gross genug sind
   const links = 84;
   const rechts = 24;
@@ -22,12 +29,12 @@ export function streudiagramm(ohne, mit) {
   const zeileH = 64;
   const H = 40 + 2 * zeileH;
   const x = (v) => links + (v / 3) * breite;
-  const svg = s("svg", { class: "streu", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Punkte ohne Tipp: ${ohne.map(fmt).join(", ")}. Mit Tipp: ${mit.map(fmt).join(", ")}.` });
+  const svg = s("svg", { class: "streu", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Punkte ${namen.o}: ${ohne.map(fmt).join(", ")}. ${namen.M}: ${mit.map(fmt).join(", ")}.` });
   for (let v = 0; v <= 3; v++) {
     svg.append(s("line", { class: "achse", x1: x(v), x2: x(v), y1: 10, y2: H - 26 }));
     svg.append(s("text", { x: x(v), y: H - 8, "text-anchor": "middle" }, `${v}`));
   }
-  [["ohne Tipp", ohne, "o"], ["mit Tipp", mit, "m"]].forEach(([titel, werte, v], i) => {
+  [[namen.o, ohne, "o"], [namen.m, mit, "m"]].forEach(([titel, werte, v], i) => {
     const y = 18 + i * zeileH + zeileH / 2;
     svg.append(s("text", { x: 4, y: y + 5 }, titel));
     // gleiche Werte nebeneinander stapeln
@@ -65,8 +72,6 @@ export function hinweisListe(hinweise) {
   );
 }
 
-const variantenName = (v) => (v === "o" ? "ohne Tipp" : "mit Tipp");
-
 /**
  * Ganze Ergebnis-Ansicht eines Durchgangs.
  * @param {object} e Ergebnis vom Server
@@ -75,15 +80,23 @@ const variantenName = (v) => (v === "o" ? "ohne Tipp" : "mit Tipp");
  */
 export function ergebnisAnsicht(e, aufgabe, { korrigieren = null } = {}) {
   const box = el("div", { class: "stapel" });
+  const n = namenVon(e);
+  if (e.art === "besser" && e.geschlagen) {
+    box.append(el("div", { class: "hinweis vorschlag" }, el("strong", {}, "Haben Sie Ihren Grundprompt geschlagen? "), e.geschlagen));
+  }
   const zahl = (titel, k) =>
     el("div", { class: "karte" }, el("span", { class: "klein" }, titel), el("strong", {}, k.n ? fmt(k.mittel) : "–"),
       el("span", { class: "klein" }, k.n ? `von ${fmt(k.min)} bis ${fmt(k.max)} · ${k.n} Antworten` : "keine Antworten"));
-  box.append(el("div", { class: "zahlen" }, zahl("Ohne Tipp (Mittelwert, 0–3)", e.ohne), zahl("Mit Tipp (Mittelwert, 0–3)", e.mit)));
-  box.append(streudiagramm(e.werte.ohne, e.werte.mit));
-  box.append(el("p", { class: "klein" }, "Jeder Punkt ist eine Antwort, der Strich der Mittelwert. Grau: ohne Tipp, farbig: mit Tipp."));
+  box.append(el("div", { class: "zahlen" }, zahl(`${n.O} (Mittelwert, 0–3)`, e.ohne), zahl(`${n.M} (Mittelwert, 0–3)`, e.mit)));
+  box.append(streudiagramm(e.werte.ohne, e.werte.mit, n));
+  box.append(el("p", { class: "klein" }, `Jeder Punkt ist eine Antwort, der Strich der Mittelwert. Grau: ${n.o}, farbig: ${n.m}.`));
+  if (e.vorschlag?.decke) {
+    box.append(el("div", { class: "hinweis warn-box" }, el("strong", {}, "Decke: "), DECKE_TEXT[e.vorschlag.decke],
+      e.art === "besser" ? null : " Als Urteil passt dann «nicht messbar»: Ihr Test sagt nichts darüber, ob der Tipp hilft, wenn der Grundprompt Lücken hat."));
+  }
   if (e.kriterien?.length > 1) {
     box.append(el("div", { class: "tabelle-wrap" }, el("table", { class: "tabelle" },
-      el("tr", {}, el("th", {}, "Kriterium"), el("th", { class: "zahl" }, "ohne Tipp"), el("th", { class: "zahl" }, "mit Tipp"), el("th", { class: "zahl" }, "Unterschied")),
+      el("tr", {}, el("th", {}, "Kriterium"), el("th", { class: "zahl" }, n.o), el("th", { class: "zahl" }, n.m), el("th", { class: "zahl" }, "Unterschied")),
       e.kriterien.map((k) => {
         const d = k.mit.mittel - k.ohne.mittel;
         return el("tr", {}, el("td", {}, k.name), el("td", { class: "zahl" }, fmt(k.ohne.mittel)), el("td", { class: "zahl" }, fmt(k.mit.mittel)),
@@ -96,14 +109,14 @@ export function ergebnisAnsicht(e, aufgabe, { korrigieren = null } = {}) {
   }
   if (e.loesung) box.append(el("div", { class: "hinweis" }, el("strong", {}, "Richtige Lösung: "), e.loesung));
 
-  box.append(el("details", { class: "verlauf-box" }, el("summary", {}, "Die beiden Prompts (grün = mit Tipp neu, rot = gestrichen)"),
-    el("h3", {}, "Grundprompt (ohne Tipp)"), el("div", { class: "vorschau" }, e.grundprompt),
-    el("h3", {}, "Mit Tipp, Änderungen"), diffAnsicht(e.grundprompt, e.variante)));
+  box.append(el("details", { class: "verlauf-box" }, el("summary", {}, `Die beiden Prompts (grün = ${n.m} neu, rot = gestrichen)`),
+    el("h3", {}, e.art === "besser" ? "Grundprompt (aus Runde 1)" : "Grundprompt (ohne Tipp)"), el("div", { class: "vorschau" }, e.grundprompt),
+    el("h3", {}, `${n.M}, Änderungen`), diffAnsicht(e.grundprompt, e.variante)));
 
   const liste = el("div", { class: "antworten" });
   for (const a of e.antworten) {
     const kopf = el("div", { class: "antwort-kopf" },
-      el("strong", {}, `Antwort ${a.platz} · ${variantenName(a.variante)}`),
+      el("strong", {}, `Antwort ${a.platz} · ${a.variante === "o" ? n.o : n.m}`),
       el("span", { class: "badge" }, `${fmt(a.punktzahl)} Punkte`));
     const punkte = el("p", { class: "klein" },
       aufgabe.kriterien.map((k) => {

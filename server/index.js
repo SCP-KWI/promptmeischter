@@ -42,8 +42,9 @@ export const app = Fastify({
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const GERAET_RE = /^[A-Za-z0-9_-]{16,64}$/;
-const PHASEN = ["zufall", "experiment", "karten", "poster"];
-const URTEILE = ["hilft", "egal", "schadet"];
+const PHASEN = ["zufall", "experiment", "runde2", "karten", "poster"];
+const URTEILE = ["hilft", "egal", "schadet", "nichtmessbar"];
+const MITTEL = ["kontext", "beispiel", "anderes"];
 
 function gruppenCode() {
   let s = "";
@@ -127,8 +128,11 @@ function cleanPrompt(raw) {
 }
 
 const modellInfo = (key) => ({ key, name: MODELLE[key]?.name ?? key, kurz: MODELLE[key]?.kurz ?? key });
-const kannAufrufen = (s) => ["zufall", "experiment", "karten"].includes(s.phase);
-const kannExperiment = (s) => ["experiment", "karten"].includes(s.phase);
+const kannAufrufen = (s) => ["zufall", "experiment", "runde2", "karten"].includes(s.phase);
+const kannExperiment = (s) => ["experiment", "runde2", "karten"].includes(s.phase);
+// Runde 2 «Schlagen Sie Ihren Grundprompt»: ab der Phase «Runde 2», wenn die Lehrperson sie verwendet.
+const kannRunde2Phase = (s) => Boolean(s.runde2) && ["runde2", "karten"].includes(s.phase);
+const cleanMittel = (raw) => (Array.isArray(raw) ? MITTEL.filter((m) => raw.includes(m)) : null);
 
 /** Limits für Modellaufrufe einer Gruppe, gewichtet mit der Anzahl Aufrufe. */
 function gruppenLimit(groupId, anzahl) {
@@ -245,6 +249,7 @@ function rundenAnsicht(d, r) {
   const out = {
     id: r.id,
     nr: r.nr,
+    art: r.art,
     status: r.status,
     ichBaue,
     ichBewerte,
@@ -254,12 +259,14 @@ function rundenAnsicht(d, r) {
       fehler: answers.filter((x) => x.status === "fehler").length,
     },
     starts: r.starts,
-    kannMehr: r.status === "fertig" && r.starts < config.limits.startsProDurchgang && kannExperiment(d.session) && !g.gesperrt,
+    kannMehr: r.art !== "besser" && r.status === "fertig" && r.starts < config.limits.startsProDurchgang && kannExperiment(d.session) && !g.gesperrt,
   };
   if (ichBaue) {
     out.bauen = {
       grundprompt: r.grundprompt,
+      grundFest: r.art === "besser",
       variante: r.variante,
+      mittel: JSON.parse(r.mittel ?? "[]"),
       ki: JSON.parse(r.ki ?? "[]"),
       kiUebrig: Math.max(0, config.limits.kiProDurchgang - JSON.parse(r.ki ?? "[]").length),
     };
@@ -277,7 +284,7 @@ function kreuzAufgaben(d) {
     const r = rounds.at(-1);
     out.push({
       gruppe: g.name,
-      durchgang: r ? { id: r.id, nr: r.nr, status: r.status } : null,
+      durchgang: r ? { id: r.id, nr: r.nr, art: r.art, status: r.status } : null,
       aufgabe: aufgabeFuerSuS(r?.aufgabe ?? g.aufgabe, r?.aufgabe_variante ?? g.aufgabe_variante),
       ergebnis: r?.status === "fertig" ? ergebnis(r) : null,
     });
@@ -292,6 +299,7 @@ function gruppenAnsicht(d) {
   const partner = g.bewertung === "kreuz" && g.bewertet_von ? store.group(g.bewertet_von) : null;
   const card = store.card(g.id);
   const ges = gruppenErgebnis(g);
+  const tippRunden = rounds.filter((r) => r.art !== "besser");
   return {
     gruppe: {
       name: g.name,
@@ -315,13 +323,17 @@ function gruppenAnsicht(d) {
     ),
     durchgaenge: rounds.map((r) => rundenAnsicht(d, r)),
     kreuz: kreuzAufgaben(d),
-    kannZweiten:
-      Boolean(s.zweiter) && last?.status === "fertig" && rounds.length < 2 && !g.gesperrt && kannExperiment(s),
+    runde2: Boolean(s.runde2),
+    kannRunde2:
+      kannRunde2Phase(s) && tippRunden.at(-1)?.status === "fertig" && !rounds.some((r) => r.art === "besser") && !g.gesperrt,
     gesamt: ges,
     karte: card
-      ? { urteil: card.urteil, beleg: card.beleg, soGehts: card.so_gehts, verschoben: Boolean(card.verschoben) }
+      ? {
+          urteil: card.urteil, beleg: card.beleg, soGehts: card.so_gehts, besserBeispiel: card.besser_beispiel,
+          verschoben: Boolean(card.verschoben),
+        }
       : null,
-    kannKarte: ges.durchgaenge > 0 && ["experiment", "karten"].includes(s.phase) && !g.gesperrt,
+    kannKarte: ges.durchgaenge > 0 && ["experiment", "runde2", "karten"].includes(s.phase) && !g.gesperrt,
   };
 }
 
@@ -352,12 +364,15 @@ app.post("/api/durchgang/:id/entwurf", async (request, reply) => {
   const d = requireBauen(request, reply);
   if (!d) return;
   if (d.round.status !== "bauen") return reply.code(409).send({ error: "gestartet" });
-  const grund = cleanPrompt(request.body?.grundprompt);
+  // Runde 2: Der Grundprompt aus Runde 1 bleibt fest.
+  const grund = d.round.art === "besser" ? d.round.grundprompt : cleanPrompt(request.body?.grundprompt);
   const varianteText = cleanPrompt(request.body?.variante);
   if (grund.length > config.maxPromptChars || varianteText.length > config.maxPromptChars) {
     return reply.code(400).send({ error: "zu-lang" });
   }
   store.setDraft(d.round.id, grund, varianteText);
+  const mittel = cleanMittel(request.body?.mittel);
+  if (mittel && d.round.art === "besser") store.setMittel(d.round.id, mittel);
   return { ok: true };
 });
 
@@ -367,7 +382,7 @@ app.post("/api/durchgang/:id/ki", async (request, reply) => {
   const { round: r, gruppe: g, session: s } = d;
   if (r.status !== "bauen") return reply.code(409).send({ error: "gestartet" });
   if (!kannExperiment(s)) return reply.code(409).send({ error: "phase" });
-  if (tipp(g.tipp)?.aenderung !== "ki") return reply.code(409).send({ error: "nicht-ki" });
+  if (r.art === "besser" || tipp(g.tipp)?.aenderung !== "ki") return reply.code(409).send({ error: "nicht-ki" });
   const grund = cleanPrompt(request.body?.grundprompt ?? r.grundprompt);
   if (!grund) return reply.code(400).send({ error: "leer" });
   if (grund.length > config.maxPromptChars) return reply.code(400).send({ error: "zu-lang" });
@@ -393,25 +408,36 @@ app.post("/api/durchgang/:id/start", async (request, reply) => {
   const { round: r, gruppe: g, session: s } = d;
   if (r.status !== "bauen") return reply.code(409).send({ error: "gestartet" });
   if (!kannExperiment(s)) return reply.code(409).send({ error: "phase" });
-  const t = tipp(g.tipp);
-  if (!t || !aufgabe(g.aufgabe)) return reply.code(409).send({ error: "keine-zuteilung" });
-  const grund = cleanPrompt(request.body?.grundprompt ?? r.grundprompt);
+  const besser = r.art === "besser";
+  if (besser && !kannRunde2Phase(s)) return reply.code(409).send({ error: "phase" });
+  // Runde 2 läuft mit Tipp, Aufgabe und Modell aus Runde 1 (eingefroren), auch wenn die Lehrperson
+  // die Zuteilung inzwischen geändert hat.
+  const r1 = besser ? store.roundsOfGroup(g.id).filter((x) => x.art !== "besser" && x.status === "fertig").at(-1) : null;
+  const tippKey = r1?.tipp ?? g.tipp;
+  const aufgabeKey = r1?.aufgabe ?? g.aufgabe;
+  const varianteKey = r1?.aufgabe_variante ?? variante(g.aufgabe, g.aufgabe_variante)?.key;
+  const t = tipp(tippKey);
+  if (!t || !aufgabe(aufgabeKey)) return reply.code(409).send({ error: "keine-zuteilung" });
+  const grund = besser ? r.grundprompt : cleanPrompt(request.body?.grundprompt ?? r.grundprompt);
   const varianteText = cleanPrompt(request.body?.variante ?? r.variante);
   if (!grund || !varianteText) return reply.code(400).send({ error: "leer" });
   if (grund.length > config.maxPromptChars || varianteText.length > config.maxPromptChars) {
     return reply.code(400).send({ error: "zu-lang" });
   }
+  const warnung = pruefeAenderung(grund, varianteText, besser ? "besser" : t.aenderung);
+  if (besser && warnung.warnungen.length) return reply.code(400).send({ error: "gleich" });
   const n = s.durchlaeufe;
   const kind = gruppenLimit(g.id, 2 * n);
   if (kind) return reply.code(429).send({ error: "limit", art: kind });
-  const warnung = pruefeAenderung(grund, varianteText, t.aenderung);
+  const mittel = cleanMittel(request.body?.mittel);
   store.tx(() => {
     store.setDraft(r.id, grund, varianteText);
+    if (besser && mittel) store.setMittel(r.id, mittel);
     store.startRound(r.id, {
-      tipp: g.tipp,
-      aufgabe: g.aufgabe,
-      variante: variante(g.aufgabe, g.aufgabe_variante)?.key,
-      modell: s.modell,
+      tipp: tippKey,
+      aufgabe: aufgabeKey,
+      variante: varianteKey,
+      modell: besser ? (r1?.modell ?? s.modell) : s.modell,
       n,
       warnung,
     });
@@ -429,6 +455,7 @@ app.post("/api/durchgang/:id/mehr", async (request, reply) => {
   if (d.gruppe.gesperrt) return reply.code(423).send({ error: "gesperrt" });
   if (!kannExperiment(d.session)) return reply.code(409).send({ error: "phase" });
   if (r.status !== "fertig") return reply.code(409).send({ error: "status" });
+  if (r.art === "besser") return reply.code(409).send({ error: "runde2" });
   if (r.starts >= config.limits.startsProDurchgang) return reply.code(429).send({ error: "starts-limit" });
   const n = d.session.durchlaeufe;
   const kind = gruppenLimit(d.gruppe.id, 2 * n);
@@ -438,19 +465,39 @@ app.post("/api/durchgang/:id/mehr", async (request, reply) => {
   return { ok: true };
 });
 
-app.post("/api/gruppe/durchgang2", async (request, reply) => {
+/**
+ * Runde 2 «Schlagen Sie Ihren Grundprompt»: neuer Durchgang mit dem Grundprompt aus Runde 1 (fest).
+ * Rollen tauschen, wenn die Gruppe ein eigenes Bewerten-Gerät hat: Das Gerät, das in Runde 1
+ * bewertet hat, baut jetzt. Sonst (über Kreuz, selbst) baut wieder dasselbe Gerät.
+ */
+app.post("/api/gruppe/runde2", async (request, reply) => {
   const d = requireGeraet(request, reply);
   if (!d) return;
   const view = gruppenAnsicht(d);
-  if (!view.kannZweiten) return reply.code(409).send({ error: "nicht-moeglich" });
+  if (!view.kannRunde2) return reply.code(409).send({ error: "nicht-moeglich" });
   const g = d.gruppe;
-  // Rollen tauschen, wenn die Gruppe ein eigenes Bewerten-Gerät hat; sonst baut wieder dasselbe Gerät.
+  const rounds = store.roundsOfGroup(g.id);
+  const r1 = rounds.filter((r) => r.art !== "besser" && r.status === "fertig").at(-1);
   const tauschen = g.bewertung === "eigen" && g.key_bewerten && g.key_bauen;
-  store.createRound(newId(), g.id, 2, tauschen ? "bewerten" : "bauen");
+  const bauRolle = tauschen ? (r1.bau_rolle === "bauen" ? "bewerten" : "bauen") : r1.bau_rolle;
+  const nr = Math.max(...rounds.map((r) => r.nr)) + 1;
+  try {
+    store.createRound(newId(), g.id, nr, bauRolle, "besser", r1.grundprompt);
+  } catch {
+    return reply.code(409).send({ error: "nicht-moeglich" }); // zwei Geräte gleichzeitig
+  }
   return { ok: true, getauscht: Boolean(tauschen) };
 });
 
 // ----- Bewerten (blind) -----
+
+/** Aufgabe für die Bewertenden: ohne Alltags-Prompt und Runde-2-Beispiele (die brauchen sie nicht). */
+function aufgabeZumBewerten(aufgabeKey, varKey) {
+  const a = aufgabeFuerSuS(aufgabeKey, varKey);
+  if (!a) return null;
+  const { alltag: _alltag, besser: _besser, ...rest } = a;
+  return rest;
+}
 
 function requireBewerten(request, reply) {
   const d = requireGeraet(request, reply);
@@ -471,8 +518,9 @@ app.get("/api/bewerten/:id", async (request, reply) => {
   return {
     gruppe: d.zielGruppe.name,
     durchgang: r.nr,
+    runde: r.art === "besser" ? 2 : 1,
     selbst: d.zielGruppe.bewertung === "selbst",
-    aufgabe: aufgabeFuerSuS(r.aufgabe ?? d.zielGruppe.aufgabe, r.aufgabe_variante ?? d.zielGruppe.aufgabe_variante),
+    aufgabe: aufgabeZumBewerten(r.aufgabe ?? d.zielGruppe.aufgabe, r.aufgabe_variante ?? d.zielGruppe.aufgabe_variante),
     ...bewertenAnsicht(r),
   };
 });
@@ -510,10 +558,11 @@ function cleanKarte(body) {
   const urteil = String(body?.urteil ?? "");
   const beleg = cleanMessage(body?.beleg, config.maxKartenChars).replace(/\n/g, " ");
   const soGehts = cleanMessage(body?.soGehts, config.maxKartenChars).replace(/\n+/g, " ");
+  const besserBeispiel = cleanMessage(body?.besserBeispiel ?? "", config.maxKartenChars).replace(/\n+/g, " ");
   if (!URTEILE.includes(urteil)) return { error: "urteil" };
   if (beleg.length < 3 || soGehts.length < 3) return { error: "leer" };
-  if (isOffensive(beleg) || isOffensive(soGehts)) return { error: "filter" };
-  return { urteil, beleg, soGehts };
+  if (isOffensive(beleg) || isOffensive(soGehts) || isOffensive(besserBeispiel)) return { error: "filter" };
+  return { urteil, beleg, soGehts, besserBeispiel };
 }
 
 app.post("/api/gruppe/karte", async (request, reply) => {
@@ -583,13 +632,14 @@ function sitzungAnsicht(s) {
   return {
     sitzung: {
       id: s.id, klasse: s.klasse, phase: s.phase, modell: modellInfo(s.modell), durchlaeufe: s.durchlaeufe,
-      zweiter: Boolean(s.zweiter), namenPoster: Boolean(s.namen_poster), erstellt: s.erstellt, loeschenAb: s.loeschen_ab,
+      runde2: Boolean(s.runde2), namenPoster: Boolean(s.namen_poster), erstellt: s.erstellt, loeschenAb: s.loeschen_ab,
       kosten: s.kosten, aufrufe: s.aufrufe, beamerZufall: s.beamer_zufall, modellGesperrt: started,
     },
     warteschlange: warteschlange(),
     gruppen: groups.map((g) => {
       const rounds = store.roundsOfGroup(g.id);
       const ges = gruppenErgebnis(g);
+      const r2 = rounds.find((r) => r.art === "besser");
       const warn = rounds.flatMap((r) => JSON.parse(r.warnung ?? "null")?.warnungen ?? []);
       return {
         id: g.id, name: g.name, code: g.code, gesperrt: Boolean(g.gesperrt),
@@ -600,6 +650,7 @@ function sitzungAnsicht(s) {
         durchgaenge: rounds.length,
         warnungen: warn,
         ergebnis: ges.durchgaenge ? { ohne: ges.ohne.mittel, mit: ges.mit.mittel, vorschlag: ges.vorschlag?.urteil } : null,
+        runde2: r2 ? { status: r2.status, ohne: ges.runde2?.ohne.mittel ?? null, mit: ges.runde2?.mit.mittel ?? null } : null,
         karte: Boolean(store.card(g.id)),
       };
     }),
@@ -610,9 +661,16 @@ function sitzungAnsicht(s) {
 }
 
 function kartenAnsicht(k) {
+  const g = store.group(k.gruppe_id);
+  const r2 = g ? gruppenErgebnis(g).runde2 : null;
+  const a = aufgabe(k.aufgabe ?? g?.aufgabe);
   return {
     gruppeId: k.gruppe_id, gruppe: k.gruppe_name, tipp: tipp(k.tipp)?.name ?? k.tipp,
-    urteil: k.urteil, beleg: k.beleg, soGehts: k.so_gehts, sichtbar: Boolean(k.sichtbar), verschoben: Boolean(k.verschoben),
+    aufgabe: a?.name ?? null, bei: a?.bei ?? null,
+    urteil: k.urteil, beleg: k.beleg, soGehts: k.so_gehts,
+    besser: r2 ? { zeile: r2.zeile, beispiel: k.besser_beispiel ?? "" } : null,
+    besserBeispiel: k.besser_beispiel ?? "",
+    sichtbar: Boolean(k.sichtbar), verschoben: Boolean(k.verschoben),
   };
 }
 
@@ -644,7 +702,7 @@ app.post("/api/lehrer/einstellungen", async (request, reply) => {
   store.setSettings(s.id, {
     modell,
     n,
-    zweiter: b.zweiter ?? Boolean(s.zweiter),
+    runde2: b.runde2 ?? Boolean(s.runde2),
     namenPoster: b.namenPoster ?? Boolean(s.namen_poster),
   });
   return { ok: true };
@@ -781,6 +839,8 @@ app.get("/api/lehrer/gruppe/:gid", async (request, reply) => {
     loesung: variante(g.aufgabe, g.aufgabe_variante)?.loesung ?? null,
     durchgaenge: store.roundsOfGroup(g.id).map((r) => ({
       nr: r.nr,
+      art: r.art,
+      mittel: JSON.parse(r.mittel ?? "[]"),
       status: r.status,
       modell: MODELLE[r.modell]?.name ?? null,
       grundprompt: r.grundprompt,
@@ -794,7 +854,7 @@ app.get("/api/lehrer/gruppe/:gid", async (request, reply) => {
       })),
       ergebnis: r.status === "fertig" ? ergebnis(r) : null,
     })),
-    karte: card ? kartenAnsicht({ ...card, gruppe_name: g.name, tipp: g.tipp }) : null,
+    karte: card ? kartenAnsicht({ ...card, gruppe_name: g.name, tipp: g.tipp, aufgabe: g.aufgabe }) : null,
   };
 });
 
@@ -817,6 +877,7 @@ app.post("/api/lehrer/karte", async (request, reply) => {
     urteil: b.urteil ?? alt.urteil,
     beleg: b.beleg ?? alt.beleg,
     soGehts: b.soGehts ?? alt.so_gehts,
+    besserBeispiel: b.besserBeispiel ?? alt.besser_beispiel,
   });
   if (k.error) return reply.code(400).send(k);
   store.teacherCard(g.id, {

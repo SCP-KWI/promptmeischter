@@ -114,12 +114,13 @@ cd /opt/phisch_apps/dashboard && docker compose restart
 
 - [ ] `https://promptmeischter.schaffner.xyz/lehrer` → Lehrpersonen-Code → «Neue Sitzung eröffnen» für eine Klasse.
 - [ ] Im Inkognito-Fenster: Klassencode → Aufgabe 1: «3× fragen». Nach etwa 5–10 s stehen drei Antworten nebeneinander.
-- [ ] `/lehrer` → Phase «2 Experiment». Im Inkognito-Fenster eine Gruppe gründen.
+- [ ] `/lehrer` → Phase «2 Runde 1». Im Inkognito-Fenster eine Gruppe gründen.
 - [ ] Auf dem Handy: Klassencode → «Gruppe beitreten» mit dem Gruppen-Code. Das Handy ist jetzt «Bewerten».
 - [ ] `/lehrer` → der Gruppe einen Tipp und eine Aufgabe zuteilen (z. B. «Schritt für Schritt» / «Rechen-Textaufgabe»).
 - [ ] Inkognito-Fenster: Grundprompt und Variante schreiben (Diff und Warnung erscheinen), «Experiment starten». Nach etwa 20–40 s sind alle Antworten da.
 - [ ] Handy: blind bewerten, abschicken. Beide Geräte sehen jetzt das Ergebnis.
-- [ ] Karte speichern → `/lehrer` → Phase «4 Poster» → «Beamer-Ansicht» → «Poster». Karte mit ← → verschieben.
+- [ ] `/lehrer` → Phase «3 Runde 2». Inkognito-Fenster: «Runde 2 beginnen». Jetzt baut das Handy (Grundprompt fest, «Kontext-Beispiel einfügen»), das Inkognito-Fenster bewertet blind. Ergebnis «Haben Sie Ihren Grundprompt geschlagen?».
+- [ ] Phase «4 Karten»: Karte speichern (mit «Und so ging's besser») → Phase «5 Poster» → «Beamer-Ansicht» → «Poster». Karte mit ← → verschieben, auch ins Band «nicht messbar».
 - [ ] «PDF A2», «PDF 2 × A3», «Karten A5» herunterladen und öffnen.
 - [ ] «Jetzt alles löschen» → der Gruppen-Link funktioniert nicht mehr.
 - [ ] Am nächsten Tag in der Anthropic-Konsole (Usage) prüfen, ob die Kosten zu `/lehrer` passen.
@@ -129,6 +130,19 @@ cd /opt/phisch_apps/dashboard && docker compose restart
 - [ ] Bei der Schulleitung oder der ICT klären, ob für KI-Tools mit SuS eine Freigabe oder Information nötig ist (Datenschutz Kanton Zürich, IDG). Wie bei Mänschlich: Prompts und Antworten werden bis zu 7 Tage gespeichert.
 - [ ] Einen Probelauf mit simulierter Klasse machen (siehe [ANLEITUNG-LEHRPERSON.md](ANLEITUNG-LEHRPERSON.md)).
 - [ ] Poster-Druck klären: A2 im Copyshop oder zwei A3-Blätter am Schuldrucker.
+
+## Update auf Version 1.1 (Runde 2, «nicht messbar», Aufgaben ohne Decke)
+
+Nicht während einer Lektion. Im Ordner `/opt/phisch_apps/promptmeischter`:
+
+- [ ] Sicherung der Datenbank: `cp data/promptmeischter.db data/promptmeischter-v1.db` (falls die Datei schon existiert).
+- [ ] Haben Sie `config/*.json` auf dem Server von Hand geändert? Dann zuerst `git status` ansehen. Version 1.1 braucht in `config/aufgaben.json` neue Felder (`bei`, `besser`, `alltag`); ohne sie startet der Container nicht. Eigene Änderungen am besten nach dem Update nochmals einbauen.
+- [ ] `git pull && docker compose up -d --build`
+- [ ] `docker compose logs --tail 30`: keine Fehler. Die Datenbank bekommt beim Start die neuen Spalten von selbst; alte Sitzungen bleiben erhalten.
+- [ ] `https://promptmeischter.schaffner.xyz/api/health` zeigt `{"ok":true}`.
+- [ ] `/lehrer`: Die Phasen heissen jetzt «1 Zufall · 2 Runde 1 · 3 Runde 2 · 4 Karten · 5 Poster», bei den Einstellungen steht «Runde 2 verwenden».
+- [ ] Den kurzen Abschlusstest aus Abschnitt G mit Runde 2 einmal durchspielen (kostet etwa 0.05 USD). Danach die Test-Sitzung löschen.
+- [ ] `.env`, NPM, DNS und Dashboard bleiben unverändert. Keine neuen Variablen.
 
 ## Im Betrieb
 

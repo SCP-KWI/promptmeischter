@@ -1,5 +1,5 @@
 // Simuliert ganze Klassen über die HTTP-API: Zufall, Gruppen, Zuteilung, Experiment, blinde
-// Bewertung, zweiter Durchgang, mehr Durchläufe, Karten, Poster-PDFs.
+// Bewertung, mehr Durchläufe, Runde 2 (Rollentausch), Karten, Poster-PDFs.
 // Standard ohne API (MODELL_MODUS=fake). Aufruf: node test/simulation.mjs
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -95,7 +95,7 @@ const TIPP_SATZ = {
   schritt: "Denk Schritt für Schritt nach, bevor du antwortest.",
 };
 
-async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false } = {}) {
+async function szenario(name, groessen, { n = 3, runde2 = true, mehr = false } = {}) {
   const t0 = Date.now();
   const sus = groessen.reduce((a, b) => a + b, 0);
   const vorher = fehler.length;
@@ -105,7 +105,7 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
     await req("POST", "/api/lehrer/loeschen", { headers: L, body: { id: s.id, bestaetigung: s.klasse } });
   }
   const sid = (await req("POST", "/api/lehrer/sitzung", { headers: L, body: { klasse: "5a" } })).data.id;
-  await req("POST", "/api/lehrer/einstellungen", { headers: L, body: { id: sid, durchlaeufe: n, zweiter } });
+  await req("POST", "/api/lehrer/einstellungen", { headers: L, body: { id: sid, durchlaeufe: n, runde2 } });
 
   // Aufgabe 1: Zufall, zu zweit (ein Gerät pro Paar)
   const tz = Date.now();
@@ -151,7 +151,9 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
   await Promise.all(gruppen.map(async (g) => {
     const v = (await req("GET", "/api/gruppe", { headers: G(g.bau) })).data;
     const d = v.durchgaenge[0];
-    const grund = `${v.aufgabe.text}`;
+    const grund = `${v.aufgabe.alltag ?? v.aufgabe.text}`;
+    g.grund = grund;
+    g.besser = v.aufgabe.besser;
     let variante = `${grund} ${TIPP_SATZ[g.tipp] ?? ""}`.trim();
     if (g.tipp === "hoeflichkeit") variante = `Könntest du bitte: ${grund} Vielen Dank!`;
     if (g.tipp === "ki") {
@@ -184,17 +186,7 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
     }
   }
 
-  // Zweiter Durchgang (Rollen tauschen) und mehr Durchläufe
-  if (zweiter) {
-    const g = gruppen.find((x) => x.bew);
-    const r = await req("POST", "/api/gruppe/durchgang2", { headers: G(g.bau) });
-    pruefe(r.data.getauscht === true, "Rollen nicht getauscht");
-    const v = (await req("GET", "/api/gruppe", { headers: G(g.bew) })).data;
-    const d2 = v.durchgaenge[1];
-    const s = await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(g.bew), body: { grundprompt: "Neu", variante: `Neu ${TIPP_SATZ.rolle}` } });
-    pruefe(s.status === 200, "Durchgang 2 startet nicht");
-    await bewerteAlles(g.bau, d2.id);
-  }
+  // Mehr Durchläufe (Runde 1)
   if (mehr) {
     const g = gruppen.find((x) => x.bew);
     const m = await req("POST", `/api/durchgang/${g.rid}/mehr`, { headers: G(g.bau) });
@@ -203,19 +195,63 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
     pruefe(zahl === 4 * n, "Mehr Durchläufe: falsche Anzahl");
   }
 
+  // Runde 2: Schlagen Sie Ihren Grundprompt (Rollen tauschen, alle gleichzeitig)
+  let runde2Sek = null;
+  let runde2AntwortenSek = null;
+  await req("POST", "/api/lehrer/phase", { headers: L, body: { id: sid, phase: "runde2" } });
+  if (!runde2) {
+    const v = (await req("GET", "/api/gruppe", { headers: G(gruppen[0].bau) })).data;
+    pruefe(v.kannRunde2 === false, "Runde 2 angeboten, obwohl ausgeschaltet");
+  } else {
+    const t2 = Date.now();
+    await Promise.all(gruppen.map(async (g) => {
+      await sleep(Math.random() * 800);
+      const r = await req("POST", "/api/gruppe/runde2", { headers: G(g.bau) });
+      pruefe(r.status === 200, `Runde 2 ${g.name}: ${JSON.stringify(r.data)}`);
+      pruefe(r.data.getauscht === Boolean(g.bew && g.bewerter === g.bew), `${g.name}: Rollentausch falsch`);
+      // Wer baut jetzt? Bei eigenem Bewerten-Gerät das Bewerten-Gerät, sonst wieder das Bau-Gerät.
+      g.bauer2 = r.data.getauscht ? g.bew : g.bau;
+      g.bewerter2 = r.data.getauscht ? g.bau : g.bewerter;
+      const v = (await req("GET", "/api/gruppe", { headers: G(g.bauer2) })).data;
+      const d2 = v.durchgaenge.find((d) => d.art === "besser");
+      pruefe(d2?.ichBaue && d2.bauen.grundprompt === g.grund, `${g.name}: Runde 2 ohne festen Grundprompt`);
+      const variante = `${g.grund} ${g.besser.kontext} ${g.besser.beispiel}`;
+      const st = await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(g.bauer2), body: { variante, mittel: ["kontext", "beispiel"] } });
+      pruefe(st.status === 200, `Start Runde 2 ${g.name}: ${JSON.stringify(st.data)}`);
+      const vb = (await req("GET", "/api/gruppe", { headers: G(g.bauer2) })).data;
+      pruefe(!vb.durchgaenge.find((d) => d.art === "besser").ergebnis, "Runde 2: Ergebnis vor der Bewertung");
+      g.rid2 = d2.id;
+    }));
+    runde2AntwortenSek = (await warteBis(async () => {
+      const s = (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data;
+      return s.gruppen.every((x) => x.runde2 && x.runde2.status !== "laeuft" && x.runde2.status !== "bauen") ? Date.now() : null;
+    }) - t2) / 1000;
+    await Promise.all(gruppen.map((g) => bewerteAlles(g.bewerter2, g.rid2)));
+    runde2Sek = (Date.now() - t2) / 1000;
+    for (const g of gruppen) {
+      const v = (await req("GET", "/api/gruppe", { headers: G(g.bau) })).data;
+      pruefe(v.gesamt.durchgaenge === 1, `${g.name}: Runde 2 zählt zum Tipp-Urteil`);
+      pruefe(/^Mit Kontext und Beispiel: von \d\.\d auf \d\.\d Punkte$/.test(v.gesamt.runde2?.zeile ?? ""), `${g.name}: Zeile Runde 2 fehlt`);
+    }
+  }
+
   // Aufgabe 3: Karten
   await req("POST", "/api/lehrer/phase", { headers: L, body: { id: sid, phase: "karten" } });
   await Promise.all(gruppen.map(async (g) => {
     const v = (await req("GET", "/api/gruppe", { headers: G(g.bau) })).data;
     const r = await req("POST", "/api/gruppe/karte", {
       headers: G(g.bau),
-      body: { urteil: v.gesamt.vorschlag?.urteil ?? "egal", beleg: v.gesamt.beleg, soGehts: `${v.tipp.soGehts}`.slice(0, 150) },
+      body: {
+        urteil: v.gesamt.vorschlag?.urteil ?? "egal", beleg: v.gesamt.beleg, soGehts: `${v.tipp.soGehts}`.slice(0, 150),
+        besserBeispiel: v.gesamt.runde2?.beispielVorschlag ?? "",
+      },
     });
     pruefe(r.status === 200, `Karte ${g.name}: ${JSON.stringify(r.data)}`);
   }));
   await req("POST", "/api/lehrer/phase", { headers: L, body: { id: sid, phase: "poster" } });
   const s2 = (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data;
   pruefe(s2.karten.length === gruppen.length, "Nicht alle Karten");
+  pruefe(s2.karten.every((k) => k.bei && (runde2 ? k.besser?.zeile : !k.besser)), "Karten: Aufgabe oder Runde 2 fehlt");
   await req("POST", "/api/lehrer/karte", { headers: L, body: { gruppeId: s2.karten[0].gruppeId, urteil: "schadet" } });
   const pdfs = {};
   for (const art of ["a2", "a3", "karten-a5"]) {
@@ -226,7 +262,7 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
   pruefe(pdfs["karten-a5"] === gruppen.length, "Karten-PDF: falsche Seitenzahl");
   pruefe(pdfs.a2 === 1 && pdfs.a3 === 2, "Poster-PDF: falsche Seitenzahl");
 
-  const spalten = { hilft: 0, egal: 0, schadet: 0 };
+  const spalten = { hilft: 0, egal: 0, schadet: 0, nichtmessbar: 0 };
   for (const k of (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data.karten) spalten[k.urteil] += 1;
   const s3 = (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data;
   return {
@@ -239,6 +275,8 @@ async function szenario(name, groessen, { n = 3, zweiter = false, mehr = false }
     zufallSek,
     antwortenSek,
     experimentSek,
+    runde2AntwortenSek,
+    runde2Sek,
     spalten,
     pdfSeiten: pdfs,
     fehler: fehler.slice(vorher),
@@ -255,15 +293,16 @@ try {
     }
   }, 10_000);
   const ergebnisse = [];
-  ergebnisse.push(await szenario("A: 24 SuS, 6 Vierergruppen", [4, 4, 4, 4, 4, 4], { n: 3, zweiter: true, mehr: true }));
+  ergebnisse.push(await szenario("A: 24 SuS, 6 Vierergruppen", [4, 4, 4, 4, 4, 4], { n: 3, mehr: true }));
   ergebnisse.push(await szenario("B: 24 SuS, 8 Dreiergruppen, 5 Durchläufe", [3, 3, 3, 3, 3, 3, 3, 3], { n: 5 }));
   ergebnisse.push(await szenario("C: 24 SuS gemischt (3 Zweiergruppen über Kreuz)", [2, 2, 2, 5, 5, 4, 4], { n: 3 }));
-  ergebnisse.push(await szenario("D: 20 SuS, 4 Fünfergruppen, 2 Durchläufe", [5, 5, 5, 5], { n: 2 }));
+  ergebnisse.push(await szenario("D: 20 SuS, 4 Fünfergruppen, 2 Durchläufe, ohne Runde 2", [5, 5, 5, 5], { n: 2, runde2: false }));
   for (const e of ergebnisse) {
     console.log(`\n${e.name}`);
     console.log(`  Gruppen ${e.gruppen}, je ${e.durchlaeufe} Durchläufe, Aufrufe ${e.aufrufe}`);
     if (e.kreuz.length) console.log(`  Über Kreuz: ${e.kreuz.join(", ")}`);
     console.log(`  Zufall fertig nach ${e.zufallSek.toFixed(1)} s, alle Antworten nach ${e.antwortenSek.toFixed(1)} s, bewertet nach ${e.experimentSek.toFixed(1)} s`);
+    if (e.runde2Sek !== null) console.log(`  Runde 2: alle Antworten nach ${e.runde2AntwortenSek.toFixed(1)} s, bewertet nach ${e.runde2Sek.toFixed(1)} s`);
     console.log(`  Poster: ${JSON.stringify(e.spalten)}, PDF-Seiten ${JSON.stringify(e.pdfSeiten)}`);
     console.log(`  Fehler: ${e.fehler.length ? e.fehler.join("; ") : "keine"}`);
   }

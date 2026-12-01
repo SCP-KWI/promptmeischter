@@ -28,9 +28,12 @@ export function kennzahlen(werte) {
  * heisst der Vorschlag «hilft eher bei …» bzw. «schadet eher bei …».
  * @param {number[]} ohne Punktzahlen ohne Tipp
  * @param {number[]} mit Punktzahlen mit Tipp
+ * Decke: Bleibt es bei «egal» und haben beide Varianten im Mittel mindestens 2.7 (oder höchstens
+ * 0.3) Punkte, heisst der Vorschlag «nicht messbar»: Der Test konnte kaum einen Unterschied zeigen.
  * @param {{name: string, ohne: number[], mit: number[]}[]} [kriterien] Punkte pro Kriterium
+ * @param {{mit: string, ohne: string}} [woerter] Bezeichnung der Varianten (Runde 2: verbessert/Grundprompt)
  */
-export function vorschlag(ohne, mit, kriterien = null) {
+export function vorschlag(ohne, mit, kriterien = null, woerter = WOERTER_TIPP) {
   if (!ohne.length || !mit.length) return null;
   const o = kennzahlen(ohne);
   const m = kennzahlen(mit);
@@ -42,13 +45,13 @@ export function vorschlag(ohne, mit, kriterien = null) {
   const streut = spanne > 0 ? `Die Werte streuen je etwa ${fmt(spanne)} Punkte.` : "Die Werte streuen kaum.";
   if (Math.abs(d) < 0.5) {
     urteil = "egal";
-    text = `Mit Tipp ${fmt(m.mittel)}, ohne Tipp ${fmt(o.mittel)} Punkte: Der Unterschied (${fmt(Math.abs(d))}) ist klein. ${streut} → eher egal.`;
+    text = `${woerter.mit} ${fmt(m.mittel)}, ${woerter.ohne} ${fmt(o.mittel)} Punkte: Der Unterschied (${fmt(Math.abs(d))}) ist klein. ${streut} → ${woerter.egal}.`;
   } else if (Math.abs(d) <= spanne) {
     urteil = "egal";
-    text = `Mit Tipp ${fmt(m.mittel)}, ohne Tipp ${fmt(o.mittel)} Punkte. ${streut} Der Unterschied (${fmt(Math.abs(d))}) ist nicht grösser als die Streuung → eher egal.`;
+    text = `${woerter.mit} ${fmt(m.mittel)}, ${woerter.ohne} ${fmt(o.mittel)} Punkte. ${streut} Der Unterschied (${fmt(Math.abs(d))}) ist nicht grösser als die Streuung → ${woerter.egal}.`;
   } else {
     urteil = d > 0 ? "hilft" : "schadet";
-    text = `Mit Tipp ${fmt(m.mittel)}, ohne Tipp ${fmt(o.mittel)} Punkte. Der Unterschied (${fmt(Math.abs(d))}) ist grösser als die Streuung (${fmt(spanne)}) → ${d > 0 ? "hilft eher" : "schadet eher"}.`;
+    text = `${woerter.mit} ${fmt(m.mittel)}, ${woerter.ohne} ${fmt(o.mittel)} Punkte. Der Unterschied (${fmt(Math.abs(d))}) ist grösser als die Streuung (${fmt(spanne)}) → ${d > 0 ? woerter.hilft : woerter.schadet}.`;
   }
   let kriterium = null;
   if (urteil === "egal" && kriterien?.length > 1) {
@@ -65,11 +68,53 @@ export function vorschlag(ohne, mit, kriterien = null) {
       const k = deutlich.sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
       urteil = k.d > 0 ? "hilft" : "schadet";
       kriterium = k.name;
-      text += ` Aber beim Kriterium «${k.name}» ist der Unterschied deutlich: ohne Tipp ${fmt(k.ohne)}, mit Tipp ${fmt(k.mit)} → ${k.d > 0 ? "hilft eher" : "schadet eher"} bei «${k.name}».`;
+      text += ` Aber beim Kriterium «${k.name}» ist der Unterschied deutlich: ${woerter.ohne} ${fmt(k.ohne)}, ${woerter.mit.toLowerCase()} ${fmt(k.mit)} → ${k.d > 0 ? woerter.hilft : woerter.schadet} bei «${k.name}».`;
     }
   }
+  const decke = urteil === "egal" ? deckeVon(o.mittel, m.mittel) : null;
+  if (decke) {
+    urteil = "nichtmessbar";
+    text = `${text.slice(0, text.lastIndexOf(` → ${woerter.egal}.`))} ${DECKE_TEXT[decke]} → nicht messbar.`;
+  }
   text += ` Mit nur ${n} ${n === 1 ? "Durchlauf" : "Durchläufen"} pro Variante ist das unsicher.`;
-  return { urteil, text, differenz: d, spanne, kriterium };
+  return { urteil, text, differenz: d, spanne, kriterium, decke, ohne: o.mittel, mit: m.mittel };
+}
+
+export const WOERTER_TIPP = { mit: "Mit Tipp", ohne: "ohne Tipp", egal: "eher egal", hilft: "hilft eher", schadet: "schadet eher" };
+export const WOERTER_RUNDE2 = { mit: "Verbesserter Prompt", ohne: "Grundprompt", egal: "kaum Unterschied", hilft: "eher besser", schadet: "eher schlechter" };
+export const DECKE_GRENZE = 0.3;
+
+/** «oben», wenn beide Mittelwerte mindestens 2.7 sind, «unten», wenn beide höchstens 0.3 sind. */
+export function deckeVon(ohneMittel, mitMittel) {
+  if (!Number.isFinite(ohneMittel) || !Number.isFinite(mitMittel)) return null;
+  const eps = 1e-9;
+  if (ohneMittel >= 3 - DECKE_GRENZE - eps && mitMittel >= 3 - DECKE_GRENZE - eps) return "oben";
+  if (ohneMittel <= DECKE_GRENZE + eps && mitMittel <= DECKE_GRENZE + eps) return "unten";
+  return null;
+}
+
+export const DECKE_TEXT = {
+  oben: "Beide Varianten haben fast die volle Punktzahl. Ihr Test konnte kaum einen Unterschied zeigen.",
+  unten: "Beide Varianten haben fast keine Punkte. Ihr Test konnte kaum einen Unterschied zeigen.",
+};
+
+/** Runde 2: Antwort auf «Haben Sie Ihren Grundprompt geschlagen?» aus dem Vorschlag. */
+export function geschlagen(v) {
+  if (!v) return null;
+  if (v.urteil === "hilft") return v.kriterium ? `Ja, bei «${v.kriterium}»` : "Ja, deutlich";
+  if (v.urteil === "schadet") return v.kriterium ? `Nein, bei «${v.kriterium}» schlechter` : "Nein, eher schlechter";
+  if (v.urteil === "nichtmessbar") return v.decke === "oben" ? "Kaum zu sagen: Schon der Grundprompt war fast perfekt" : "Kaum zu sagen: Beide sind fast bei 0";
+  return "Kaum Unterschied";
+}
+
+export const MITTEL = { kontext: "Kontext", beispiel: "Beispiel", anderes: "anderem" };
+
+/** Zeile «Und so ging's besser:» für die Karte, z. B. «Mit Kontext und Beispiel: von 1.3 auf 2.6 Punkte» (ohne Pfeil: die Poster-Schrift hat keinen). */
+export function besserZeile(ohne, mit, mittel = []) {
+  if (!ohne.length || !mit.length) return "";
+  const namen = ["kontext", "beispiel", "anderes"].filter((k) => mittel.includes(k)).map((k) => MITTEL[k]);
+  const wie = namen.length ? `Mit ${namen.length > 1 ? `${namen.slice(0, -1).join(", ")} und ${namen.at(-1)}` : namen[0]}` : "Verbessert";
+  return `${wie}: von ${fmt(kennzahlen(ohne).mittel)} auf ${fmt(kennzahlen(mit).mittel)} Punkte`;
 }
 
 /**
@@ -95,4 +140,11 @@ export const URTEILE = {
   hilft: "Hilft",
   egal: "Egal",
   schadet: "Schadet",
+  nichtmessbar: "Nicht messbar",
 };
+
+/** Urteil mit Aufgabe für Karte und Poster, z. B. «egal bei der E-Mail». */
+export function urteilMitAufgabe(urteil, bei) {
+  const wort = { hilft: "hilft", egal: "egal", schadet: "schadet", nichtmessbar: "nicht messbar" }[urteil] ?? urteil;
+  return bei ? `${wort} ${bei}` : wort;
+}

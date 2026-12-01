@@ -4,7 +4,8 @@ import { $, el, api, zeige, speicher, regelmaessig, markdown, fehlerText, zeiche
 
 const PHASEN_INFO = {
   zufall: "Aufgabe 1: Zu zweit sehen Sie, dass dieselbe Eingabe jedes Mal eine andere Antwort gibt.",
-  experiment: "Aufgabe 2: In der Gruppe testen Sie einen Prompt-Tipp fair.",
+  experiment: "Aufgabe 2, Runde 1: In der Gruppe testen Sie einen Prompt-Tipp fair.",
+  runde2: "Aufgabe 2, Runde 2: Schlagen Sie Ihren Grundprompt. Weiter auf Ihrer Gruppen-Seite.",
   karten: "Aufgabe 3: Gestalten Sie auf der Gruppen-Seite Ihre Karte fürs Poster.",
   poster: "Das Poster ist auf dem Beamer.",
 };
@@ -63,7 +64,7 @@ async function laden() {
   }
   $("#lobby-modell").textContent = `Modell: ${sitzung.modell.name}`;
   $("#lobby-info").textContent = PHASEN_INFO[sitzung.phase] ?? "";
-  const zufallOffen = ["zufall", "experiment", "karten"].includes(sitzung.phase);
+  const zufallOffen = ["zufall", "experiment", "runde2", "karten"].includes(sitzung.phase);
   $("#zufall-karte").hidden = !zufallOffen;
   $("#poster-karte").hidden = sitzung.phase !== "poster";
   if (neu) vorschlaegeZeigen(r.data.vorschlaege ?? []);
@@ -171,7 +172,7 @@ function zufallZeigen(z) {
       ? el("div", { class: "hinweis" },
           el("strong", {}, "Besprechen Sie zu zweit: "),
           "Was ist bei allen drei gleich, was ist anders? Was bedeutet das, wenn Sie einen Prompt-Tipp nur einmal ausprobieren?")
-      : null,
+      : "",
   );
 }
 

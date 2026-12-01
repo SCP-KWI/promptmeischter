@@ -217,6 +217,8 @@ export const FEHLER = {
   "ki-abstand": "Bitte kurz warten, bevor Sie nochmals fragen.",
   "nicht-ki": "Das gibt es nur beim Tipp «KI schreibt den Prompt».",
   "starts-limit": "Mehr Durchläufe gehen in diesem Durchgang nicht mehr.",
+  gleich: "Der verbesserte Prompt ist gleich wie der Grundprompt. Ergänzen Sie Kontext oder ein Beispiel.",
+  runde2: "In Runde 2 gibt es keine zusätzlichen Durchläufe.",
   unvollstaendig: "Bitte zuerst alle Antworten bei allen Kriterien bewerten.",
   status: "Das geht gerade nicht. Seite neu laden.",
   urteil: "Bitte ein Urteil wählen.",

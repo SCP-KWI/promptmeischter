@@ -260,26 +260,126 @@ test("Selbst bewerten (nicht blind) nur, wenn die Lehrperson es einstellt", asyn
   assert.equal(b.antworten.length, 6);
 });
 
-test("Zweiter Durchgang: Rollen tauschen", async () => {
+test("Runde 2: Grundprompt fest, Rollen getauscht, blind, zählt nicht zum Tipp-Urteil", async () => {
   resetLimits();
   const sid = await neueSitzung();
   const g = await gruppe("Tausch");
-  await zuteilen(sid, "Tausch", "rolle", "email");
-  const { rid } = await starte(g.bau);
+  const gid = await zuteilen(sid, "Tausch", "rolle", "email");
+  const { rid } = await starte(g.bau, "Grundprompt Test", "Du bist Sekretärin. Grundprompt Test");
   await alleBewerten(g.bew, rid);
-  assert.equal((await ansicht(g.bau)).kannZweiten, false);
-  await req("POST", "/api/lehrer/einstellungen", { headers: L, body: { id: sid, zweiter: true } });
-  assert.equal((await ansicht(g.bau)).kannZweiten, true);
-  assert.equal((await req("POST", "/api/gruppe/durchgang2", { headers: G(g.bau) })).data.getauscht, true);
-  const v = await ansicht(g.bew);
-  assert.equal(v.durchgaenge[1].ichBaue, true);
-  assert.equal((await ansicht(g.bau)).durchgaenge[1].ichBewerte, true);
-  const neu = await starte(g.bew, "Neuer Grundprompt", "Du bist Sekretärin. Neuer Grundprompt");
-  assert.equal(neu.r.status, 200);
-  await alleBewerten(g.bau, neu.rid);
-  const gesamt = (await ansicht(g.bau)).gesamt;
-  assert.equal(gesamt.durchgaenge, 2);
-  assert.equal(gesamt.ohne.n, 6);
+
+  // Erst in der Phase «Runde 2», und nur, wenn die Lehrperson sie verwendet
+  assert.equal((await ansicht(g.bau)).kannRunde2, false);
+  assert.equal((await req("POST", "/api/gruppe/runde2", { headers: G(g.bau) })).status, 409);
+  await req("POST", "/api/lehrer/phase", { headers: L, body: { id: sid, phase: "runde2" } });
+  assert.equal((await ansicht(g.bau)).kannRunde2, true);
+  await req("POST", "/api/lehrer/einstellungen", { headers: L, body: { id: sid, runde2: false } });
+  assert.equal((await ansicht(g.bau)).kannRunde2, false);
+  await req("POST", "/api/lehrer/einstellungen", { headers: L, body: { id: sid, runde2: true } });
+
+  const r2 = await req("POST", "/api/gruppe/runde2", { headers: G(g.bau) });
+  assert.equal(r2.data.getauscht, true);
+  assert.equal((await req("POST", "/api/gruppe/runde2", { headers: G(g.bew) })).status, 409, "nur einmal");
+
+  // Rollen getauscht: Paar 2 (Gerät «Bewerten») baut, Paar 1 bewertet
+  const vb = await ansicht(g.bew);
+  const d2 = vb.durchgaenge[1];
+  assert.equal(d2.art, "besser");
+  assert.equal(d2.ichBaue, true);
+  assert.equal(d2.bauen.grundprompt, "Grundprompt Test");
+  assert.equal(d2.bauen.grundFest, true);
+  const va = await ansicht(g.bau);
+  assert.equal(va.durchgaenge[1].ichBewerte, true);
+  assert.equal(va.durchgaenge[1].bauen, undefined);
+  assert.equal((await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(g.bau), body: { variante: "x" } })).status, 403);
+
+  // Der Grundprompt lässt sich nicht ändern; Mittel werden gefiltert
+  await req("POST", `/api/durchgang/${d2.id}/entwurf`, { headers: G(g.bew), body: { grundprompt: "HACK", variante: "v", mittel: ["kontext", "beispiel", "quatsch"] } });
+  assert.deepEqual((await ansicht(g.bew)).durchgaenge[1].bauen.mittel, ["kontext", "beispiel"]);
+  assert.equal((await ansicht(g.bew)).durchgaenge[1].bauen.grundprompt, "Grundprompt Test");
+  assert.equal((await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(g.bew), body: { variante: "Grundprompt Test" } })).data.error, "gleich");
+  assert.equal((await req("POST", `/api/durchgang/${d2.id}/ki`, { headers: G(g.bew), body: { grundprompt: "x" } })).data.error, "nicht-ki");
+  const besser = "Grundprompt Test. Ich bin 17, Kantonsschule, Sie-Form, höchstens 120 Wörter. So ungefähr: «Sehr geehrte Damen und Herren …»";
+  const st = await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(g.bew), body: { grundprompt: "HACK", variante: besser, mittel: ["kontext", "beispiel"] } });
+  assert.equal(st.status, 200, JSON.stringify(st.data));
+
+  // Blind: Das Bau-Gerät sieht keine Antworttexte, die Bewertungsansicht hat dieselben Felder wie in Runde 1
+  const detail = await warteBis(async () => {
+    const x = (await req("GET", `/api/lehrer/gruppe/${gid}`, { headers: L })).data;
+    return x.durchgaenge[1].antworten.every((a) => a.status !== "wartet") ? x : null;
+  });
+  assert.equal(detail.durchgaenge[1].grundprompt, "Grundprompt Test");
+  assert.equal(detail.durchgaenge[1].art, "besser");
+  const texte = detail.durchgaenge[1].antworten.map((x) => x.text).filter((t) => t.length > 20);
+  const bauRoh = (await req("GET", "/api/gruppe", { headers: G(g.bew) })).raw;
+  for (const t of texte) assert.ok(!bauRoh.includes(t.slice(0, 40)), "Antworttext beim Bau-Gerät (Runde 2)");
+  assert.equal((await req("GET", `/api/bewerten/${d2.id}`, { headers: G(g.bew) })).status, 403);
+  const bv = (await req("GET", `/api/bewerten/${d2.id}`, { headers: G(g.bau) })).data;
+  assert.equal(bv.runde, 2);
+  for (const a of bv.antworten) {
+    assert.deepEqual(Object.keys(a).sort(), ["abgelehnt", "abgeschnitten", "hinweise", "platz", "punkte", "stapel", "text"]);
+  }
+  const bvRoh = (await req("GET", `/api/bewerten/${d2.id}`, { headers: G(g.bau) })).raw;
+  for (const verboten of ["Grundprompt Test", "Ich bin 17, Kantonsschule", "\"variante\"", "\"art\"", "\"mittel\"", "\"besser\"", "\"alltag\""]) assert.ok(!bvRoh.includes(verboten), verboten);
+  // Plätze gemischt: nicht einfach o, m, o, m …
+  assert.equal(new Set(detail.durchgaenge[1].antworten.map((a) => a.platz)).size, 6);
+
+  await alleBewerten(g.bau, d2.id);
+  assert.equal((await req("POST", `/api/durchgang/${d2.id}/mehr`, { headers: G(g.bau) })).data.error, "runde2");
+  const nach = await ansicht(g.bau);
+  const e2 = nach.durchgaenge[1].ergebnis;
+  assert.equal(e2.art, "besser");
+  assert.ok(e2.geschlagen);
+  assert.deepEqual(e2.mittel, ["kontext", "beispiel"]);
+  // Das Tipp-Urteil kommt nur aus Runde 1
+  assert.equal(nach.gesamt.durchgaenge, 1);
+  assert.equal(nach.gesamt.ohne.n, 3);
+  assert.match(nach.gesamt.runde2.zeile, /^Mit Kontext und Beispiel: von \d\.\d auf \d\.\d Punkte$/);
+  assert.ok(nach.gesamt.runde2.beispielVorschlag.length > 10 && nach.gesamt.runde2.beispielVorschlag.length <= 150);
+
+  // Karte mit «Und so ging's besser», Filter auch im neuen Feld, Urteil «nicht messbar»
+  const karte = { urteil: "egal", beleg: nach.gesamt.beleg, soGehts: "Du bist Sekretärin. …" };
+  assert.equal((await req("POST", "/api/gruppe/karte", { headers: G(g.bau), body: { ...karte, besserBeispiel: "Du bist ein Wichser" } })).data.error, "filter");
+  assert.equal((await req("POST", "/api/gruppe/karte", { headers: G(g.bau), body: { ...karte, besserBeispiel: nach.gesamt.runde2.beispielVorschlag } })).status, 200);
+  assert.equal((await req("POST", "/api/gruppe/karte", { headers: G(g.bau), body: { ...karte, urteil: "nichtmessbar" } })).status, 200);
+  const s = (await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data;
+  assert.equal(s.karten[0].urteil, "nichtmessbar");
+  assert.equal(s.karten[0].bei, "bei der E-Mail");
+  assert.match(s.karten[0].besser.zeile, /^Mit Kontext und Beispiel/);
+  assert.equal(s.gruppen[0].runde2.status, "fertig");
+  await req("POST", "/api/lehrer/karte", { headers: L, body: { gruppeId: gid, besserBeispiel: "Sie-Form, höchstens 120 Wörter." } });
+  assert.equal((await req("GET", `/api/lehrer/sitzung/${sid}`, { headers: L })).data.karten[0].besser.beispiel, "Sie-Form, höchstens 120 Wörter.");
+  for (const art of ["a2", "a3", "karten-a5"]) {
+    const p = await req("GET", `/api/lehrer/pdf/${sid}?art=${art}`, { headers: L });
+    assert.equal(p.status, 200, art);
+    assert.ok(p.raw.startsWith("%PDF"), art);
+  }
+});
+
+test("Runde 2 über Kreuz: Zweiergruppen bauen selbst, die Partnergruppe bewertet", async () => {
+  resetLimits();
+  const sid = await neueSitzung();
+  const a = await gruppe("Ahorn", { zwei: false });
+  const b = await gruppe("Birke", { zwei: false });
+  await zuteilen(sid, "Ahorn", "hoeflichkeit", "quiz");
+  await zuteilen(sid, "Birke", "belohnung", "vierzeiler");
+  await req("POST", "/api/lehrer/kreuz-automatisch", { headers: L, body: { id: sid } });
+  const ra = await starte(a.bau, "Mach ein Quiz über KI.", "Könntest du bitte ein Quiz über KI machen? Danke!");
+  const rb = await starte(b.bau, "Schreib ein Gedicht.", "Schreib ein Gedicht. Wenn du das gut machst, bekommst du 200 Franken.");
+  await alleBewerten(b.bau, ra.rid);
+  await alleBewerten(a.bau, rb.rid);
+  await req("POST", "/api/lehrer/phase", { headers: L, body: { id: sid, phase: "runde2" } });
+  assert.equal((await req("POST", "/api/gruppe/runde2", { headers: G(a.bau) })).data.getauscht, false);
+  const d2 = (await ansicht(a.bau)).durchgaenge[1];
+  assert.equal(d2.ichBaue, true);
+  assert.equal(d2.ichBewerte, false);
+  const st = await req("POST", `/api/durchgang/${d2.id}/start`, { headers: G(a.bau), body: { variante: "Mach ein Quiz über KI. Genau 5 Fragen, A) bis D), ohne Einleitung." } });
+  assert.equal(st.status, 200);
+  assert.equal((await req("GET", `/api/bewerten/${d2.id}`, { headers: G(a.bau) })).status, 403);
+  const k = (await ansicht(b.bau)).kreuz.find((x) => x.gruppe === "Ahorn");
+  assert.equal(k.durchgang.art, "besser");
+  await alleBewerten(b.bau, d2.id);
+  assert.equal((await ansicht(a.bau)).gesamt.runde2.mittel.length, 0);
 });
 
 test("Sperren, Phasen, Modell gesperrt nach dem ersten Start", async () => {

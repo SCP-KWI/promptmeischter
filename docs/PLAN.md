@@ -183,3 +183,14 @@ App-Ordner mit allem (inkl. `config/`), `docs/CHECKLISTE.md` (Konsole mit Worksp
 4. Tests ohne API, Simulation der Klasse.
 5. Vorab-Experiment und Rahmen-Test mit echten Modellen (nach Ihrer Freigabe der Kosten), danach Aufgaben/Tipps nachschärfen.
 6. Doku, Checkliste, Anleitung, Testergebnisse.
+
+## Nachtrag Version 1.1 (Dezember 2026): Runde 2 und «nicht messbar»
+
+Nach einer Durchsicht der Lektion kamen zwei Schwächen dazu: Die meisten Gruppen erlebten keinen Tipp, der hilft, und bei der E-Mail gab es eine Decke (beide Varianten fast 3.0), sodass «egal» eigentlich «nicht messbar» hiess. Umgesetzt:
+
+- **Runde 2 «Schlagen Sie Ihren Grundprompt»** als eigene Phase zwischen Runde 1 und Karten (auf `/lehrer` abschaltbar). Grundprompt aus Runde 1 fest, verbesserter Prompt frei (Kontext, Beispiel), beide laufen je N× neu, Rollen tauschen, blind bewerten. Zählt nicht zum Tipp-Urteil. Der «zweite Durchgang» aus Version 1.0 ist darin aufgegangen.
+- **Decken-Regel:** beide Mittelwerte ≥ 2.7 oder ≤ 0.3 → Hinweis und Vorschlag «nicht messbar». Auf dem Poster ein schmales Band über der Fusszeile statt einer vierten Spalte (die drei Hauptspalten bleiben breit genug für die längeren Karten).
+- **Karte:** Urteil mit Aufgabe («egal bei der E-Mail»), neues Feld «Und so ging's besser» (Zahlen aus Runde 2 und ein Stück aus dem verbesserten Prompt).
+- **Aufgaben ohne Decke:** kurzer Alltags-Prompt pro Variante (Knopf «Alltags-Prompt einfügen»), Hinweis «kurz, wie im Alltag».
+- **Vorab-Experiment V2** mit Sonnet: Tipps ohne Decke und Runde 2 (Ergebnisse in TESTERGEBNISSE, Abschnitte 3f, 3g und 4).
+

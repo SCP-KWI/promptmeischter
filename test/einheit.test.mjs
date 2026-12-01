@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 process.env.DB_DATEI = ":memory:";
 process.env.MODELL_MODUS = "fake";
 
-const { diff, pruefeAenderung } = await import("../public/js/diff.js");
+const { diff, pruefeAenderung, neuesStueck } = await import("../public/js/diff.js");
 const { wortzahl, zeilen, quizZaehlen, hinweise, ergebnisEnthalten } = await import("../public/js/pruefung.js");
-const { punktzahl, vorschlag, belegText, kennzahlen } = await import("../public/js/statistik.js");
+const { punktzahl, vorschlag, belegText, kennzahlen, besserZeile, urteilMitAufgabe, geschlagen, deckeVon, WOERTER_RUNDE2 } = await import("../public/js/statistik.js");
 const { TIPPS, AUFGABEN, pruefeKatalog } = await import("../server/katalog.js");
 const { mischen } = await import("../server/experiment.js");
 
@@ -115,6 +115,48 @@ test("Vorschlag: deutlicher Unterschied bei einem Kriterium zählt, auch wenn da
   assert.equal(vorschlag([2, 2, 2], [2, 2, 2], k2).urteil, "egal");
 });
 
+test("Decke: beide fast voll oder fast 0 → «nicht messbar», ein deutliches Kriterium geht vor", () => {
+  const v = vorschlag([3, 3, 2.7], [3, 2.7, 3]);
+  assert.equal(v.urteil, "nichtmessbar");
+  assert.equal(v.decke, "oben");
+  assert.match(v.text, /fast die volle Punktzahl/);
+  assert.equal(vorschlag([0, 0.3, 0], [0, 0, 0.3]).urteil, "nichtmessbar");
+  assert.equal(vorschlag([0, 0.3, 0], [0, 0, 0.3]).decke, "unten");
+  assert.equal(deckeVon(2.7, 3), "oben");
+  assert.equal(deckeVon(2.6, 3), null);
+  assert.equal(deckeVon(0.3, 0), "unten");
+  // Unter der Decke bleibt es «egal»
+  assert.equal(vorschlag([2.3, 2.7, 2.7], [2.3, 2.7, 2.3]).urteil, "egal");
+  // Ein Kriterium mit deutlichem Unterschied: Der Test hat etwas gezeigt, also keine Decke
+  const k = [
+    { name: "Länge", ohne: [2, 2, 2], mit: [3, 3, 3] },
+    { name: "Ton", ohne: [3, 3, 3], mit: [3, 3, 3] },
+    { name: "Inhalte", ohne: [3, 3, 3], mit: [3, 3, 3] },
+  ];
+  assert.equal(vorschlag([8 / 3, 8 / 3, 8 / 3], [3, 3, 3], k).urteil, "hilft");
+});
+
+test("Runde 2: Zeile für die Karte, Antwort auf «geschlagen?», Urteil mit Aufgabe", () => {
+  assert.equal(besserZeile([1, 1.3, 1.7], [2.3, 2.7, 3], ["beispiel", "kontext"]), "Mit Kontext und Beispiel: von 1.3 auf 2.7 Punkte");
+  assert.equal(besserZeile([1], [2], ["kontext"]), "Mit Kontext: von 1.0 auf 2.0 Punkte");
+  assert.equal(besserZeile([1], [2], []), "Verbessert: von 1.0 auf 2.0 Punkte");
+  assert.equal(besserZeile([1], [2], ["kontext", "beispiel", "anderes"]), "Mit Kontext, Beispiel und anderem: von 1.0 auf 2.0 Punkte");
+  assert.equal(besserZeile([], [2], []), "");
+  assert.equal(geschlagen(vorschlag([1, 1.3, 1.7], [2.3, 2.7, 3], null, WOERTER_RUNDE2)), "Ja, deutlich");
+  assert.equal(geschlagen(vorschlag([2, 2, 2], [2, 2.3, 2], null, WOERTER_RUNDE2)), "Kaum Unterschied");
+  assert.match(geschlagen(vorschlag([3, 3, 3], [3, 3, 3], null, WOERTER_RUNDE2)), /fast perfekt/);
+  assert.match(vorschlag([1, 1.3, 1.7], [2.3, 2.7, 3], null, WOERTER_RUNDE2).text, /^Verbesserter Prompt 2\.7, Grundprompt 1\.3 Punkte/);
+  assert.equal(urteilMitAufgabe("egal", "bei der E-Mail"), "egal bei der E-Mail");
+  assert.equal(urteilMitAufgabe("nichtmessbar", "beim Quiz"), "nicht messbar beim Quiz");
+  // Runde 2: frei umschreiben ist erlaubt, nur «gleich» warnt
+  assert.deepEqual(pruefeAenderung("Mach ein Quiz", "Erstelle bitte ein ganz anderes Quiz mit 5 Fragen", "besser").warnungen, []);
+  assert.match(pruefeAenderung("Mach ein Quiz", "Mach ein Quiz", "besser").warnungen[0], /gleich/);
+  // Beispiel für die Karte: längstes neues Stück, höchstens 150 Zeichen
+  assert.equal(neuesStueck("Was ist ein Netz?", "Was ist ein Netz? Für meinen Bruder (12)."), "Für meinen Bruder (12).");
+  const lang = neuesStueck("A", `A ${"Wort ".repeat(60)}`);
+  assert.ok(lang.length <= 150 && lang.endsWith("…"), lang);
+});
+
 test("Beleg für die Karte passt in 150 Zeichen", () => {
   const b = belegText([1, 1.3, 1.7], [2.3, 2.7, 3], "Sonnet");
   assert.equal(b, "Mit Tipp 2.7 von 3 Punkten, ohne 1.3, je 3 Durchläufe, Sonnet.");
@@ -128,6 +170,12 @@ test("Konfiguration ist gültig, jeder Tipp hat passende Aufgaben", () => {
   assert.deepEqual(pruefeKatalog(TIPPS, AUFGABEN, ["x"]), []);
   assert.equal(TIPPS.length, 7);
   assert.equal(AUFGABEN.length, 5);
+  // Aufgaben ohne Decke: jede Variante hat einen kurzen Alltags-Prompt, jede Aufgabe «bei …» und Runde-2-Beispiele
+  for (const a of AUFGABEN) {
+    assert.ok(a.bei && a.besser.kontext && a.besser.beispiel, a.key);
+    for (const v of a.varianten) if (a.key !== "rechnen") assert.ok(v.alltag && v.alltag.length < 80, `${a.key}/${v.key}`);
+  }
+  assert.equal(AUFGABEN.find((a) => a.key === "email").varianten[0].alltag, "Schreib dem Sekretariat, dass ich nicht in den Sport kann.");
   for (const t of TIPPS) assert.ok(t.aufgaben.length >= 1);
   const fehler = pruefeKatalog([{ key: "x", name: "X", aenderung: "foo", aufgaben: ["gibtsnicht"] }], AUFGABEN, []);
   assert.ok(fehler.length >= 3);
