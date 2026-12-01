@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Lehrperson · Promptmeischter</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/lehrer.js"></script>
+</head>
+<body>
+  <header class="kopf" id="kopf">
+    <a class="marke" href="/lehrer">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Promptmeischter · Lehrperson</span>
+    </a>
+    <nav>
+      <button type="button" class="link" id="btn-abmelden" hidden>Abmelden</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="ansicht-login" class="ansicht" hidden>
+      <form id="form-login" class="karte schmal formular" autocomplete="off">
+        <h1>Lehrperson</h1>
+        <label for="eingabe-lehrercode">Lehrpersonen-Code</label>
+        <div class="zeile">
+          <input id="eingabe-lehrercode" type="password" required>
+          <button type="submit">Anmelden</button>
+        </div>
+        <p id="login-fehler" class="fehler" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="ansicht-liste" class="ansicht" hidden>
+      <h1>Sitzungen</h1>
+      <p class="lead">Pro Klasse gibt es höchstens eine offene Sitzung. Die SuS kommen mit dem Klassencode hinein. Alle Daten einer Sitzung werden spätestens nach 7 Tagen gelöscht. Laden Sie das Poster vorher als PDF herunter.</p>
+      <div id="klassen" class="wahl"></div>
+      <h2 class="abstand-oben">Alle Sitzungen</h2>
+      <div class="tabelle-wrap"><table class="tabelle" id="sitzungen"></table></div>
+    </section>
+
+    <section id="ansicht-sitzung" class="ansicht" hidden>
+      <div class="zeile weit">
+        <h1 id="s-titel">Klasse</h1>
+        <div class="zeile">
+          <button type="button" id="btn-beamer">Beamer-Ansicht</button>
+          <button type="button" class="link" id="btn-zurueck">Alle Sitzungen</button>
+        </div>
+      </div>
+
+      <div class="karte">
+        <h2>Phase</h2>
+        <div class="phasen" id="phasen"></div>
+        <p id="phase-info" class="klein" role="status"></p>
+        <div class="zeile abstand-oben">
+          <label class="klein">Modell
+            <select id="set-modell"></select>
+          </label>
+          <label class="klein">Durchläufe pro Variante
+            <select id="set-n"></select>
+          </label>
+          <label class="schalter klein"><input type="checkbox" id="set-zweiter"> zweiter Durchgang erlaubt</label>
+          <label class="schalter klein"><input type="checkbox" id="set-namen"> Gruppennamen auf dem Poster</label>
+        </div>
+        <p id="modell-info" class="klein"></p>
+        <div class="kennzahlen" id="kennzahlen"></div>
+      </div>
+
+      <div class="karte abstand-oben">
+        <div class="zeile weit">
+          <h2>Gruppen</h2>
+          <div class="zeile">
+            <button type="button" class="zweit" id="btn-zufaellig">Tipps zufällig verteilen</button>
+            <button type="button" class="zweit" id="btn-kreuz">Kleine Gruppen über Kreuz verbinden</button>
+          </div>
+        </div>
+        <p class="klein">Tipp und Aufgabe zuteilen. ★ = passende Aufgabe zum Tipp. «Bewertung»: Wer bewertet die Antworten blind? Gruppen ohne zweites Gerät verbinden Sie über Kreuz mit einer anderen Gruppe.</p>
+        <div class="tabelle-wrap"><table class="tabelle" id="gruppen"></table></div>
+        <p id="gruppen-info" class="klein" role="status"></p>
+      </div>
+
+      <div class="karte abstand-oben">
+        <h2>Aufgabe 1: Zufall</h2>
+        <p class="klein">Die letzten Durchgänge der Paare. «Beamer» zeigt einen davon in der Beamer-Ansicht.</p>
+        <div id="zufall-liste"></div>
+      </div>
+
+      <div class="karte abstand-oben">
+        <div class="zeile weit">
+          <h2>Karten und Poster</h2>
+          <div class="zeile">
+            <button type="button" class="zweit" data-pdf="a2">PDF A2</button>
+            <button type="button" class="zweit" data-pdf="a3">PDF 2 × A3</button>
+            <button type="button" class="zweit" data-pdf="karten-a5">Karten A5</button>
+            <button type="button" class="zweit" data-pdf="karten-a4">Karten A4</button>
+          </div>
+        </div>
+        <p class="klein">Mit ← → schieben Sie eine Karte in eine andere Spalte, wenn die Klasse in der Diskussion umentscheidet. «Text» korrigiert Tippfehler, «ausblenden» nimmt eine Karte vom Poster.</p>
+        <div id="poster-edit"></div>
+      </div>
+
+      <div class="karte abstand-oben">
+        <h2>Lektion beenden und Daten löschen</h2>
+        <p class="klein" id="loesch-info"></p>
+        <div class="zeile">
+          <button type="button" class="zweit" id="btn-beenden">Lektion beenden</button>
+          <button type="button" class="gefahr" id="btn-loeschen">Jetzt alles löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="ansicht-beamer" class="ansicht beamer-seite" hidden>
+      <div class="zeile weit">
+        <div class="tabs" role="tablist" id="beamer-tabs"></div>
+        <button type="button" class="link" id="btn-beamer-zurueck">Zurück</button>
+      </div>
+      <div id="beamer-inhalt"></div>
+    </section>
+
+    <dialog id="dialog" class="dialog">
+      <div id="dialog-inhalt"></div>
+      <div class="zeile rechts abstand-oben"><button type="button" id="dialog-zu">Schliessen</button></div>
+    </dialog>
+  </main>
+</body>
+</html>

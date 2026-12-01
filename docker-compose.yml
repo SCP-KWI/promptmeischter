@@ -1,0 +1,23 @@
+services:
+  promptmeischter:
+    build: .
+    image: promptmeischter:latest
+    container_name: promptmeischter
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      # Tipps, Aufgaben und Zufall-Vorschläge: hier ändern, dann «docker compose restart»
+      - ./config:/app/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    networks:
+      - nginxproxymanager_default
+
+networks:
+  nginxproxymanager_default:
+    external: true

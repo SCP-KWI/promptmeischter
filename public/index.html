@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Promptmeischter</title>
+  <meta name="description" content="Prompt-Tipps fair testen: gleiche Aufgabe, nur eine Änderung, mehrmals, blind bewerten">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/sus.js"></script>
+</head>
+<body>
+  <header class="kopf">
+    <a class="marke" href="/">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Promptmeischter</span>
+    </a>
+    <nav>
+      <a href="/gruppe" id="nav-gruppe" hidden>Meine Gruppe</a>
+      <a href="/datenschutz">Datenschutz &amp; KI</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Start: Klassencode -->
+    <section id="ansicht-start" class="ansicht" hidden>
+      <div class="karte start">
+        <img class="logo" src="img/logo.svg" alt="" width="96" height="96">
+        <h1>Promptmeischter</h1>
+        <p class="untertitel">Prompt-Tipps fair testen</p>
+        <p class="lead">Im Internet kursieren viele Prompt-Tipps: «Du bist ein Experte …», «Ich gebe dir 200 Franken», «Denk Schritt für Schritt». Welche helfen wirklich? Sie testen es fair: gleiche Aufgabe, nur eine Änderung, mehrmals laufen lassen, blind bewerten.</p>
+        <div class="hinweis ki" role="note">
+          <strong>Hier antwortet eine KI</strong> (ein Sprachmodell: Claude von Anthropic). Ihre Prompts gehen zur Beantwortung an Anthropic.
+        </div>
+        <div class="hinweis" role="note">
+          <strong>Geben Sie keine echten Namen und keine persönlichen Daten ein.</strong> Die Lehrperson kann alle Prompts und Antworten lesen. Alles wird nach spätestens 7 Tagen gelöscht.
+        </div>
+        <form id="form-code" class="formular" autocomplete="off">
+          <label for="eingabe-code">Klassencode</label>
+          <div class="zeile">
+            <input id="eingabe-code" class="code-feld" required maxlength="40" autocapitalize="characters" spellcheck="false">
+            <button type="submit">Los</button>
+          </div>
+          <p id="code-fehler" class="fehler" role="alert" hidden></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Nach dem Login: je nach Phase -->
+    <section id="ansicht-lobby" class="ansicht" hidden>
+      <div class="zeile weit">
+        <h1 id="lobby-titel">Klasse</h1>
+        <span class="badge" id="lobby-modell"></span>
+      </div>
+      <p id="lobby-info" class="lead"></p>
+
+      <!-- Aufgabe 1: Zufall -->
+      <div class="karte" id="zufall-karte" hidden>
+        <h2>Aufgabe 1: Zufall sehen</h2>
+        <p>Geben Sie einen Prompt ein oder nehmen Sie einen Vorschlag. Die App schickt ihn <strong>dreimal</strong> an das Modell, jedes Mal als neues Gespräch. Vergleichen Sie die drei Antworten.</p>
+        <div class="vorschlaege" id="zufall-vorschlaege"></div>
+        <form id="form-zufall" autocomplete="off">
+          <label for="zufall-prompt" class="sr-only">Prompt</label>
+          <textarea id="zufall-prompt" class="prompt-feld" rows="4" placeholder="Ihr Prompt …" required></textarea>
+          <div class="feld-fuss"><span>Keine persönlichen Daten eingeben.</span><span id="zufall-zaehler"></span></div>
+          <div class="knopf-zeile"><button type="submit" id="btn-zufall">3× fragen</button></div>
+          <p id="zufall-fehler" class="fehler" role="alert" hidden></p>
+        </form>
+        <div id="zufall-ergebnis" aria-live="polite"></div>
+      </div>
+
+      <!-- Aufgabe 2: Gruppe -->
+      <div class="karte abstand-oben" id="gruppe-karte" hidden>
+        <h2>Aufgabe 2: Experiment in der Gruppe</h2>
+        <div id="gruppe-vorhanden" hidden>
+          <p>Dieses Gerät gehört zur Gruppe <strong id="gruppe-name"></strong> (<span id="gruppe-rolle"></span>).</p>
+          <p><a class="knopf-link" href="/gruppe">Zur Gruppen-Seite</a></p>
+          <p class="klein"><button type="button" class="link" id="btn-gruppe-vergessen">Andere Gruppe wählen</button></p>
+        </div>
+        <div id="gruppe-neu" hidden>
+          <p>Ein Gerät gründet die Gruppe und <strong>baut</strong> das Experiment (Paar 1). Das zweite Gerät tritt mit dem Gruppen-Code bei und <strong>bewertet</strong> blind (Paar 2).</p>
+          <div class="zwei">
+            <form id="form-gruenden" class="formular" autocomplete="off">
+              <label for="gruppe-name-eingabe">Gruppe gründen (Fantasiename, keine echten Namen)</label>
+              <div class="zeile">
+                <input id="gruppe-name-eingabe" maxlength="24" required>
+                <button type="submit">Gründen</button>
+              </div>
+            </form>
+            <form id="form-beitreten" class="formular" autocomplete="off">
+              <label for="gruppe-code-eingabe">Gruppe beitreten (Gruppen-Code)</label>
+              <div class="zeile">
+                <input id="gruppe-code-eingabe" class="code-feld" maxlength="12" required placeholder="ABCD-EFGH" autocapitalize="characters" spellcheck="false">
+                <button type="submit">Beitreten</button>
+              </div>
+            </form>
+          </div>
+          <p id="gruppe-fehler" class="fehler" role="alert" hidden></p>
+        </div>
+        <p id="gruppe-gesperrt-phase" class="klein" hidden>Gruppen gründen geht nur in den Phasen «Zufall» und «Experiment».</p>
+      </div>
+
+      <!-- Poster -->
+      <div class="karte abstand-oben" id="poster-karte" hidden>
+        <h2>Das Poster</h2>
+        <p>Schauen Sie auf den Beamer: Dort hängen jetzt die Karten aller Gruppen in den Spalten <strong>Hilft · Egal · Schadet</strong>.</p>
+      </div>
+
+      <p class="klein abstand-oben"><button type="button" class="link" id="btn-abmelden">Anderen Klassencode eingeben</button></p>
+    </section>
+  </main>
+</body>
+</html>

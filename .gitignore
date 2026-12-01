@@ -1,0 +1,12 @@
+node_modules/
+.env
+data/*
+!data/.gitkeep
+test/ergebnisse-*
+
+# Lokale Testdateien (Codes, Datenbank)
+.env.*
+!.env.example
+
+# Lokale Werkzeug-Einstellungen
+.claude/

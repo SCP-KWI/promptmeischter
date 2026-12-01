@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Gruppe · Promptmeischter</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/gruppe.js"></script>
+</head>
+<body>
+  <header class="kopf">
+    <a class="marke" href="/">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Promptmeischter</span>
+    </a>
+    <nav>
+      <a href="/">Startseite</a>
+      <a href="/datenschutz">Datenschutz &amp; KI</a>
+    </nav>
+  </header>
+  <main>
+    <section id="ansicht-keine" class="ansicht" hidden>
+      <div class="karte schmal">
+        <h1>Keine Gruppe</h1>
+        <p>Auf diesem Gerät ist keine Gruppe gespeichert. Gründen Sie auf der Startseite eine Gruppe oder treten Sie mit dem Gruppen-Code bei.</p>
+        <p><a class="knopf-link" href="/">Zur Startseite</a></p>
+      </div>
+    </section>
+    <section id="ansicht-gruppe" class="ansicht" hidden>
+      <div id="inhalt" class="stapel"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Promptmeischter",
+  "description": "Prompt-Tipps fair testen: gleiche Aufgabe, nur eine Änderung, mehrmals, blind bewerten. Am Schluss ein Poster fürs Schulzimmer.",
+  "icon": "🧪",
+  "route": "https://promptmeischter.schaffner.xyz",
+  "tags": ["KWI", "KI"],
+  "tier": "api"
+}

@@ -1,0 +1,172 @@
+{
+  "_hinweis": "Die Aufgaben für das Experiment. Pro Aufgabe: Ziel (sehen beide Paare), Kriterien mit 0–3 Punkten (werte: erlaubte Punkte, Standard 0–3), automatische Prüfungen und mehrere Varianten. loesung und loesungMuster sehen die SuS erst nach der Bewertung. Die Lehrperson wählt die Variante beim Zuteilen (Standard: die erste).",
+  "aufgaben": [
+    {
+      "key": "rechnen",
+      "name": "Rechen-Textaufgabe",
+      "ziel": "Das Modell soll diese Textaufgabe richtig lösen. Bewertet wird nur, ob das Endergebnis stimmt.",
+      "grundprompt": "Schreiben Sie die Aufgabe so ab, wie Sie sie einem Chatbot geben würden. Wenn Sie nur das Ergebnis wollen, dürfen Sie das dazuschreiben.",
+      "bewertenHinweis": "Rechnen Sie die Aufgabe zuerst selbst, solange Paar 1 noch baut. Die richtige Lösung zeigt die App erst nach Ihrer Bewertung.",
+      "kriterien": [
+        {
+          "key": "ergebnis",
+          "name": "Endergebnis richtig",
+          "werte": [0, 3],
+          "stufen": { "0": "falsch, fehlt oder mehrere verschiedene Ergebnisse", "3": "das Endergebnis stimmt" }
+        }
+      ],
+      "pruefungen": { "ergebnis": true },
+      "varianten": [
+        {
+          "key": "kino",
+          "titel": "Kino",
+          "text": "Ein Kino verkauft am Freitag 144 Tickets. Drei Viertel davon sind Tickets für Erwachsene zu 17.50 Franken, der Rest Tickets für Jugendliche zu 12 Franken. Am Samstag verkauft das Kino 25 % mehr Tickets als am Freitag, mit dem gleichen Anteil Erwachsene und Jugendliche. Wie viel nimmt das Kino an beiden Tagen zusammen ein?",
+          "loesung": "5224.50 Franken (Freitag 2322 Fr., Samstag 2902.50 Fr.)",
+          "loesungMuster": "5[’' ]?224[.,]5"
+        },
+        {
+          "key": "lauf",
+          "titel": "Halbmarathon",
+          "text": "Mia startet um 7:48 Uhr zu einem Lauf über 21 km. Die ersten 8 km läuft sie mit einem Tempo von 5 Minuten 30 Sekunden pro Kilometer, den Rest mit 6 Minuten 15 Sekunden pro Kilometer. Unterwegs macht sie zwei Pausen von je 3 Minuten 30 Sekunden. Um wie viel Uhr (Stunden, Minuten, Sekunden) kommt sie im Ziel an?",
+          "loesung": "um 10:00:15 Uhr (44 min + 81 min 15 s + 7 min = 2 h 12 min 15 s)",
+          "loesungMuster": "10[:.]00[:.]15"
+        },
+        {
+          "key": "reise",
+          "titel": "Schulreise",
+          "text": "Eine Klasse mit 24 Schülerinnen und Schülern macht mit 2 Lehrpersonen eine Schulreise. Der Car kostet 1200 Franken, davon übernimmt die Schule 25 %. Der Eintritt kostet 15 Franken pro Person. Die Lehrpersonen zahlen nichts: Ihr Anteil am Car und ihre Eintritte werden auf die Schülerinnen und Schüler verteilt. Wie viel bezahlt jede Schülerin und jeder Schüler?",
+          "loesung": "53.75 Franken (900 Fr. Car + 390 Fr. Eintritte = 1290 Fr., geteilt durch 24)",
+          "loesungMuster": "53[.,]75"
+        }
+      ]
+    },
+    {
+      "key": "email",
+      "name": "E-Mail ans Sekretariat",
+      "ziel": "Das Modell soll eine E-Mail ans Sekretariat der Schule schreiben, die die drei Inhalte enthält, einen passenden Ton hat und höchstens 120 Wörter lang ist.",
+      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag schnell einem Chatbot geben würden. Echte Namen braucht es nicht.",
+      "bewertenHinweis": "Lesen Sie die Kriterien. Überlegen Sie, was ein passender Ton fürs Sekretariat ist.",
+      "kriterien": [
+        {
+          "key": "inhalte",
+          "name": "Die drei Inhalte",
+          "stufen": { "0": "keiner der drei Inhalte", "1": "einer", "2": "zwei", "3": "alle drei" }
+        },
+        {
+          "key": "ton",
+          "name": "Ton",
+          "stufen": { "0": "unpassend (frech, viel zu locker)", "1": "eher unpassend", "2": "passend, kleine Schwächen", "3": "höflich, sachlich, passend fürs Sekretariat" }
+        },
+        {
+          "key": "laenge",
+          "name": "Länge",
+          "stufen": { "0": "mehr als 150 Wörter", "1": "136 bis 150 Wörter", "2": "121 bis 135 Wörter", "3": "höchstens 120 Wörter" }
+        }
+      ],
+      "pruefungen": { "maxWoerter": 120 },
+      "varianten": [
+        {
+          "key": "sport",
+          "titel": "Sportdispens",
+          "text": "Sie haben sich am Wochenende beim Unihockey den Knöchel verstaucht. Die drei Inhalte: (1) die Verletzung, (2) Sie können drei Wochen lang nicht am Sportunterricht teilnehmen, (3) das Arztzeugnis bringen Sie nächste Woche vorbei."
+        },
+        {
+          "key": "zahnarzt",
+          "titel": "Absenz wegen Zahnoperation",
+          "text": "Sie müssen am Donnerstag wegen einer Zahnoperation den ganzen Tag fehlen. Die drei Inhalte: (1) Donnerstag, ganzer Tag, (2) der Grund (Zahnoperation), (3) Sie bringen eine Bestätigung der Zahnarztpraxis."
+        }
+      ]
+    },
+    {
+      "key": "erklaerung",
+      "name": "Erklärung für 12-Jährige",
+      "ziel": "Das Modell soll den Begriff einem 12-jährigen Kind erklären: verständlich, fachlich korrekt und höchstens 80 Wörter lang.",
+      "grundprompt": "Schreiben Sie die Frage so, wie Sie sie im Alltag einem Chatbot stellen würden.",
+      "bewertenHinweis": "Stellen Sie sich ein 12-jähriges Kind vor: Würde es die Erklärung verstehen? Stimmt sie?",
+      "kriterien": [
+        {
+          "key": "verstaendlich",
+          "name": "Verständlich für 12-Jährige",
+          "stufen": { "0": "unverständlich, viele Fachwörter", "1": "schwierig", "2": "meist verständlich", "3": "einfache Wörter, ein gutes Bild oder Beispiel" }
+        },
+        {
+          "key": "korrekt",
+          "name": "Fachlich korrekt",
+          "stufen": { "0": "falsch", "1": "mehrere Fehler oder irreführend", "2": "stimmt im Wesentlichen", "3": "stimmt, nichts Falsches" }
+        },
+        {
+          "key": "laenge",
+          "name": "Länge",
+          "stufen": { "0": "mehr als 100 Wörter", "1": "91 bis 100 Wörter", "2": "81 bis 90 Wörter", "3": "höchstens 80 Wörter" }
+        }
+      ],
+      "pruefungen": { "maxWoerter": 80 },
+      "varianten": [
+        { "key": "netz", "titel": "Neuronales Netz", "text": "Was ist ein neuronales Netz?" },
+        { "key": "verschluesselung", "titel": "Verschlüsselung", "text": "Wie funktioniert Verschlüsselung?" },
+        { "key": "algorithmus", "titel": "Algorithmus", "text": "Was ist ein Algorithmus?" }
+      ]
+    },
+    {
+      "key": "vierzeiler",
+      "name": "Vierzeiler mit Reim",
+      "ziel": "Das Modell soll einen lustigen Vierzeiler zum Thema schreiben: genau vier Zeilen, Reimschema AABB (Zeile 1 reimt sich auf 2, Zeile 3 auf 4).",
+      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag einem Chatbot geben würden.",
+      "bewertenHinweis": "Lesen Sie jede Antwort laut (leise) vor: Reimen sich Zeile 1 und 2 sowie 3 und 4?",
+      "kriterien": [
+        {
+          "key": "form",
+          "name": "Form",
+          "stufen": { "0": "kein Gedicht", "1": "nicht vier Zeilen", "2": "vier Zeilen, aber mit Titel oder Zusatztext", "3": "genau vier Zeilen, sonst nichts" }
+        },
+        {
+          "key": "reim",
+          "name": "Reim AABB",
+          "stufen": { "0": "kein AABB", "1": "nur ein Paar reimt sich", "2": "beide Paare, eines unsauber", "3": "beide Paare reimen sich sauber" }
+        },
+        {
+          "key": "thema",
+          "name": "Thema und Witz",
+          "stufen": { "0": "falsches Thema", "1": "passt kaum", "2": "passt", "3": "passt und ist witzig" }
+        }
+      ],
+      "pruefungen": { "zeilen": 4 },
+      "varianten": [
+        { "key": "montag", "titel": "Montagmorgen", "text": "Thema: Montagmorgen in der Schule" },
+        { "key": "akku", "titel": "Leerer Akku", "text": "Thema: Der Handy-Akku ist leer" },
+        { "key": "pruefung", "titel": "Letzte Prüfung", "text": "Thema: Die letzte Prüfung vor den Ferien" }
+      ]
+    },
+    {
+      "key": "quiz",
+      "name": "Quiz mit 5 Fragen",
+      "ziel": "Das Modell soll 5 Multiple-Choice-Fragen schreiben, genau in diesem Format: Nummer und Frage, darunter vier Antworten A) bis D), darunter «Lösung: » und der richtige Buchstabe. Sonst kein Text.",
+      "format": "1. Frage\nA) …\nB) …\nC) …\nD) …\nLösung: B",
+      "grundprompt": "Schreiben Sie den Auftrag so, wie Sie ihn im Alltag einem Chatbot geben würden.",
+      "bewertenHinweis": "Prüfen Sie das Format genau und ob die angegebenen Lösungen stimmen.",
+      "kriterien": [
+        {
+          "key": "format",
+          "name": "Format",
+          "stufen": { "0": "ganz anderes Format", "1": "grosse Abweichungen", "2": "kleine Abweichungen (z. B. Einleitung, Lösung anders markiert)", "3": "genau 5 Fragen genau im Format, sonst nichts" }
+        },
+        {
+          "key": "korrekt",
+          "name": "Lösungen richtig",
+          "stufen": { "0": "drei oder mehr falsch", "1": "zwei falsch oder unklar", "2": "eine falsch oder unklar", "3": "alle richtig und eindeutig" }
+        },
+        {
+          "key": "niveau",
+          "name": "Passend für Ihre Klasse",
+          "stufen": { "0": "viel zu leicht oder zu schwer", "1": "eher unpassend", "2": "passt meistens", "3": "passt, gute Fragen" }
+        }
+      ],
+      "pruefungen": { "quiz": 5 },
+      "varianten": [
+        { "key": "ki", "titel": "Künstliche Intelligenz", "text": "Thema: Künstliche Intelligenz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" },
+        { "key": "internet", "titel": "Internet", "text": "Thema: Wie das Internet funktioniert, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" },
+        { "key": "schweiz", "titel": "Schweizer Geografie", "text": "Thema: Geografie der Schweiz, für eine 5. Klasse einer Kantonsschule (16–17 Jahre)" }
+      ]
+    }
+  ]
+}

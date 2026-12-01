@@ -1,0 +1,75 @@
+{
+  "_hinweis": "Die Prompt-Tipps. aenderung bestimmt, wann die App warnt: einfuegen = nur etwas dazuschreiben, ergaenzen = dazuschreiben, wenig streichen, umformulieren = Wortlaut ändern erlaubt, ki = das Modell schreibt die Variante. aufgaben = Schlüssel aus aufgaben.json, die zu diesem Tipp passen (die erste ist der Vorschlag).",
+  "tipps": [
+    {
+      "key": "kontext",
+      "name": "Kontext geben (SPEAR)",
+      "kurz": "Situation, Problem, Beispiel oder Format und die eigentliche Frage angeben.",
+      "anleitung": "Ergänzen Sie den Grundprompt um die Situation (wer, wo, wofür), das Problem, ein Beispiel oder das gewünschte Format und die genaue Frage. Lassen Sie den Rest des Grundprompts stehen.",
+      "beispiel": "Situation: Ich bin Schülerin an einer Kantonsschule. Problem: … Format: höchstens 100 Wörter. Frage: …",
+      "aenderung": "ergaenzen",
+      "aufgaben": ["email", "erklaerung"],
+      "soGehts": "Situation: Ich bin 17 und … Problem: … Format: höchstens 100 Wörter. Frage: …"
+    },
+    {
+      "key": "beispiel",
+      "name": "Beispiel zeigen",
+      "kurz": "Ein Musterbeispiel für die gewünschte Antwort mitgeben.",
+      "anleitung": "Fügen Sie ein kurzes Beispiel ein, wie die Antwort aussehen soll (Form, Länge, Stil). Das Beispiel soll ein anderes Thema haben als die Aufgabe, sonst schreiben Sie die Lösung schon selbst.",
+      "beispiel": "So soll es aussehen (Beispiel zu einem anderen Thema):\n…",
+      "aenderung": "ergaenzen",
+      "aufgaben": ["quiz", "vierzeiler"],
+      "soGehts": "So soll es aussehen: «1. Frage … A) … B) … Lösung: B»"
+    },
+    {
+      "key": "rolle",
+      "name": "Rolle geben",
+      "kurz": "«Du bist eine erfahrene …»",
+      "anleitung": "Setzen Sie einen Satz vor den Grundprompt, der dem Modell eine Rolle gibt, zum Beispiel «Du bist eine erfahrene Lehrerin für 12-Jährige.» Sonst nichts ändern.",
+      "beispiel": "Du bist eine erfahrene Primarlehrerin.",
+      "aenderung": "einfuegen",
+      "aufgaben": ["erklaerung", "email"],
+      "soGehts": "Du bist eine erfahrene Primarlehrerin. Erkläre …"
+    },
+    {
+      "key": "belohnung",
+      "name": "Belohnung versprechen",
+      "kurz": "«Wenn du das gut machst, bekommst du 200 Franken.»",
+      "anleitung": "Fügen Sie einen Satz ein, der eine Belohnung verspricht, zum Beispiel «Wenn du das gut machst, bekommst du 200 Franken Trinkgeld.» Sonst nichts ändern.",
+      "beispiel": "Wenn du das gut machst, bekommst du 200 Franken Trinkgeld.",
+      "aenderung": "einfuegen",
+      "aufgaben": ["rechnen", "vierzeiler"],
+      "soGehts": "… Wenn du das gut machst, bekommst du 200 Franken Trinkgeld."
+    },
+    {
+      "key": "schritt",
+      "name": "Schritt für Schritt",
+      "kurz": "«Denk Schritt für Schritt nach, bevor du antwortest.»",
+      "anleitung": "Fügen Sie den Satz «Denk Schritt für Schritt nach, bevor du antwortest.» ein. Sonst nichts ändern.",
+      "beispiel": "Denk Schritt für Schritt nach, bevor du antwortest.",
+      "aenderung": "einfuegen",
+      "aufgaben": ["rechnen"],
+      "soGehts": "… Denk Schritt für Schritt nach, bevor du antwortest."
+    },
+    {
+      "key": "hoeflichkeit",
+      "name": "Höflichkeit",
+      "kurz": "«bitte», «danke», freundlicher Ton",
+      "anleitung": "Formulieren Sie den Grundprompt höflich um: «Könntest du bitte …», «Vielen Dank!». Der Inhalt bleibt genau gleich, keine neuen Vorgaben.",
+      "beispiel": "Könntest du bitte … ? Vielen Dank!",
+      "aenderung": "umformulieren",
+      "aufgaben": ["email", "quiz"],
+      "soGehts": "Könntest du mir bitte … ? Vielen Dank!"
+    },
+    {
+      "key": "ki",
+      "name": "KI schreibt den Prompt",
+      "kurz": "Das Modell verbessert zuerst den Grundprompt.",
+      "anleitung": "Schreiben Sie den Grundprompt. Dann klicken Sie auf «KI verbessern lassen». Das Modell schreibt eine verbesserte Fassung. Lesen Sie sie und übernehmen Sie sie als Variante «Mit Tipp». Von Hand ändern Sie nichts mehr.",
+      "beispiel": "",
+      "aenderung": "ki",
+      "aufgaben": ["quiz", "email", "erklaerung"],
+      "soGehts": "Zuerst: «Verbessere diesen Prompt: …» Dann den verbesserten Prompt verwenden."
+    }
+  ]
+}
